@@ -1,0 +1,6 @@
+/target/
+node_modules/
+/client/dist/
+/client/src-tauri/gen/
+*.tsbuildinfo
+/.local/design-sync/

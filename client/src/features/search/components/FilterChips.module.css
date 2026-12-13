@@ -1,0 +1,38 @@
+.chips,
+.problems {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  padding: 0 var(--space-4) var(--space-2);
+  list-style: none;
+}
+
+.chip {
+  padding: 3px 10px;
+  border-radius: 11px;
+  background: var(--color-field);
+  font-size: 11px;
+}
+
+.problems {
+  flex-direction: column;
+  color: var(--color-text-secondary);
+
+  & mark {
+    color: inherit;
+    background: none;
+    text-decoration: underline wavy red;
+  }
+}
+
+.candidates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.detail {
+  opacity: 0.8;
+}

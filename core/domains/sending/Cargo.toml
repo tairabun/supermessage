@@ -1,0 +1,31 @@
+[package]
+name = "sm-sending"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+crossbeam-channel.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sm-ids.workspace = true
+sm-infra.workspace = true
+sm-message-store.workspace = true
+sm-messages-automation.workspace = true
+specta.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+unicode-normalization = "0.1.26"
+
+[dev-dependencies]
+sm-contacts = { workspace = true, features = ["fake"] }
+sm-imessage-db = { workspace = true, features = ["fixture"] }
+sm-search.workspace = true
+sm-source.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

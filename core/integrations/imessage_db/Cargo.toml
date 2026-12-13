@@ -1,0 +1,26 @@
+[package]
+name = "sm-imessage-db"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# Synthetic `chat.db` builders for tests in this crate and in sm-source.
+fixture = []
+
+[dependencies]
+imessage-database = "=5.0.1"
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+specta.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

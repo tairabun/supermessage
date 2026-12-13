@@ -1,0 +1,115 @@
+/* A New Message as Messages draws one: the To: line across the top, the first message's field at the bottom. */
+.draft {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.to {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  padding: 8px 16px;
+  border-bottom: 0.5px solid var(--color-border);
+}
+
+.label {
+  color: var(--color-text-secondary);
+}
+
+.recipients {
+  display: contents;
+  list-style: none;
+}
+
+/* Each person as Messages tokenizes them: a blue capsule; pressing it removes them. */
+.recipient {
+  padding: 2px 8px;
+  border: none;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--color-accent) 16%, transparent);
+  color: var(--color-accent);
+  font: inherit;
+  outline: none;
+
+  &[data-hovered] {
+    text-decoration: line-through;
+  }
+
+  &[data-focus-visible] {
+    box-shadow: 0 0 0 2px var(--color-focus-ring);
+  }
+}
+
+.query {
+  flex: 1;
+  display: flex;
+  min-width: 120px;
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 0;
+  border: none;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  outline: none;
+}
+
+.suggestions {
+  position: absolute;
+  z-index: 1;
+  top: 44px;
+  left: 44px;
+  width: min(360px, calc(100% - 60px));
+  max-height: 320px;
+  margin: 0;
+  padding: 4px;
+  overflow: auto;
+  border: 0.5px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-panel);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+  outline: none;
+}
+
+.suggestion {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 10px;
+  border-radius: 6px;
+  outline: none;
+  cursor: default;
+
+  &[data-focused] {
+    background: var(--color-row-selected);
+    color: var(--color-row-selected-text);
+  }
+}
+
+.name {
+  font-weight: 600;
+}
+
+.address {
+  font-size: var(--font-size-small);
+  opacity: 0.75;
+}
+
+/* The first message on its way shows here, where the timeline will hold it. */
+.space {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.note {
+  margin: 8px 16px 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-small);
+}

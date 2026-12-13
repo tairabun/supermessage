@@ -1,0 +1,9 @@
+/* The window has no title bar; this strip across its top drags it on every screen. */
+.titlebar {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 0;
+  height: 28px;
+}

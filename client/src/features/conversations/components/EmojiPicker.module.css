@@ -1,0 +1,132 @@
+/* Messages' emoji picker: a frosted panel with a search field over the emoji, eight to a row. It is
+   as wide as the message menu, whose place it takes. */
+.popover {
+  width: 316px;
+  overflow: hidden;
+  border-radius: var(--radius-panel);
+  background: color-mix(in srgb, var(--color-raised) 82%, transparent);
+  backdrop-filter: blur(30px) saturate(1.6);
+  box-shadow: var(--shadow-overlay);
+}
+
+/* One height whatever is listed, so a search never moves the panel, and never more than the room the
+   popover has, so nothing is drawn outside the panel. It opens growing from about the menu's height. */
+.dialog {
+  display: flex;
+  flex-direction: column;
+  height: 360px;
+  max-height: inherit;
+  outline: none;
+  animation: grow 200ms ease-out;
+}
+
+@keyframes grow {
+  from {
+    height: 280px;
+  }
+}
+
+.search {
+  display: flex;
+  padding: var(--space-2);
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  outline: none;
+
+  &:focus {
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 3px var(--color-focus-ring);
+  }
+
+  &::-webkit-search-cancel-button {
+    display: none;
+  }
+}
+
+/* What is listed fades in: when the picker opens, and again when a search starts or ends. */
+.grid {
+  overflow-y: auto;
+  padding: 0 6px 6px;
+  outline: none;
+  animation: browse 200ms ease-out;
+
+  &[data-searching] {
+    animation-name: search;
+  }
+}
+
+@keyframes browse {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes search {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog,
+  .grid {
+    animation: none;
+  }
+}
+
+.grid,
+.section {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+}
+
+.section {
+  grid-column: 1 / -1;
+}
+
+.heading {
+  grid-column: 1 / -1;
+  padding: 6px 6px 2px;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.emoji {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 38px;
+  border-radius: 8px;
+  font-size: 24px;
+  line-height: 1;
+  cursor: default;
+  outline: none;
+
+  &[data-focused],
+  &[data-hovered] {
+    background: var(--color-bg-hover);
+  }
+
+  &[data-focus-visible] {
+    background: var(--color-accent);
+  }
+}
+
+.empty {
+  grid-column: 1 / -1;
+  margin: var(--space-4) 0;
+  color: var(--color-text-secondary);
+  text-align: center;
+}

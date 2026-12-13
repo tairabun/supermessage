@@ -1,0 +1,12 @@
+.modal.modal { width: min(640px, 94vw); }
+.dialog.dialog { gap: 0; padding: 0; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); min-height: 24px; }
+.shortcut, .footer kbd { flex: none; padding: 1px 5px; border: 0.5px solid var(--color-border); border-radius: 4px; font: inherit; font-size: 11px; color: var(--color-text-secondary); }
+.field { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 16px; border-bottom: 0.5px solid var(--color-border); }
+.input { flex: 1; min-width: 0; font: inherit; font-size: 15px; padding: 0; border: none; outline: none; background: none; color: var(--color-text); }
+.glass { width: 16px; height: 16px; fill: none; stroke: var(--color-text-secondary); stroke-width: 1.5; stroke-linecap: round; }
+.section { padding: 8px 16px 4px; color: var(--color-text-secondary); font-size: 11px; font-weight: 600; }
+.dialog [role="listbox"] { max-height: 48vh; overflow: auto; margin: 0; padding: 4px 8px 8px; }
+.empty { margin: 0; padding: var(--space-2) var(--space-3); color: var(--color-text-secondary); }
+.footer { display: flex; gap: 16px; align-items: center; padding: 10px 16px; border-top: 0.5px solid var(--color-border); color: var(--color-text-secondary); font-size: 11px; }
+.footer span { display: flex; gap: 5px; align-items: center; }

@@ -1,0 +1,72 @@
+/* An audio message's controls in its bubble, as Messages draws them: a round button, the waveform,
+   and the time. The bubble's text is selectable; these are not. */
+.audio {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 286px;
+  max-width: 100%;
+  padding: 4px 0;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: default;
+}
+
+/* The accent on a received bubble, and the bubble's own color on white on a sent one. */
+.play {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--color-accent);
+  color: var(--color-bubble);
+  outline: none;
+
+  & svg {
+    width: 12px;
+    height: 12px;
+    fill: currentColor;
+  }
+
+  &:disabled {
+    opacity: 0.4;
+  }
+
+  [data-from-me] & {
+    background: #ffffff;
+    color: var(--color-bubble-imessage);
+  }
+
+  [data-from-me][data-service="text"] & {
+    color: var(--color-bubble-text-message);
+  }
+}
+
+/* One bar per stretch of the recording, as tall as it is loud; the bars played so far are filled. */
+.waveform {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  height: 28px;
+
+  & i {
+    flex: 1;
+    min-height: 2px;
+    border-radius: 1px;
+    background: currentColor;
+    opacity: 0.4;
+  }
+
+  & [data-played] {
+    opacity: 1;
+  }
+}

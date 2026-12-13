@@ -1,0 +1,4 @@
+interface:
+  display_name: "Sync Supermessage Design"
+  short_description: "Export Claude Design and implement its visual changes"
+  default_prompt: "Use $sync-supermessage-design to export the configured Claude Design and implement its visual changes through the repository contract workflow."

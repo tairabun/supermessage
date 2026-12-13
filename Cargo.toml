@@ -1,0 +1,54 @@
+[workspace]
+resolver = "3"
+members = [
+    "core/infra",
+    "core/integrations/imessage_db",
+    "core/integrations/contacts",
+    "core/integrations/model_api",
+    "core/integrations/messages_automation",
+    "core/domains/source",
+    "core/domains/message_store",
+    "core/domains/message_store/ids",
+    "core/domains/app_shell",
+    "core/domains/assistant",
+    "core/domains/search",
+    "core/domains/sending",
+    "core/domains/conversations",
+    "client/src-tauri",
+]
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.97"
+license = "GPL-3.0-or-later"
+publish = false
+
+[workspace.dependencies]
+sm-infra = { path = "core/infra" }
+sm-ids = { path = "core/domains/message_store/ids" }
+sm-model-api = { path = "core/integrations/model_api" }
+sm-assistant = { path = "core/domains/assistant" }
+sm-app-shell = { path = "core/domains/app_shell" }
+sm-search = { path = "core/domains/search" }
+sm-imessage-db = { path = "core/integrations/imessage_db" }
+sm-source = { path = "core/domains/source" }
+sm-contacts = { path = "core/integrations/contacts" }
+sm-message-store = { path = "core/domains/message_store" }
+sm-messages-automation = { path = "core/integrations/messages_automation" }
+sm-sending = { path = "core/domains/sending" }
+sm-conversations = { path = "core/domains/conversations" }
+crossbeam-channel = "0.5.17"
+rusqlite = { version = "=0.41.1", features = ["bundled", "backup"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+sha2 = "0.11.1"
+specta = { version = "=2.0.0-rc.28", features = ["derive"] }
+thiserror = "2.0.21"
+tempfile = "3.27.0"
+tracing = "0.1.44"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }

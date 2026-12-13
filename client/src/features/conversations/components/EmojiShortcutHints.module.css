@@ -1,0 +1,41 @@
+/* A frosted strip over the composer, as Messages draws its panels; it never takes the pointer. */
+.hints {
+  position: absolute;
+  bottom: calc(100% + var(--space-2));
+  left: 50%;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 6px 10px;
+  transform: translateX(-50%);
+  border-radius: var(--radius-panel);
+  background: color-mix(in srgb, var(--color-raised) 82%, transparent);
+  backdrop-filter: blur(30px) saturate(1.6);
+  box-shadow: var(--shadow-overlay);
+  pointer-events: none;
+}
+
+.modifiers {
+  margin-right: var(--space-1);
+  font: inherit;
+  color: var(--color-text-secondary);
+}
+
+.hint {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 36px;
+}
+
+.emoji {
+  font-size: 22px;
+  line-height: 28px;
+}
+
+.key {
+  font: inherit;
+  font-size: var(--font-size-small);
+  color: var(--color-text-secondary);
+}

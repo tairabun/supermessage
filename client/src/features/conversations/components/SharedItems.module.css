@@ -1,0 +1,17 @@
+.photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 4px; }
+/* Tiles fill square cells, cropped like Messages' photo grid; the selected one is ringed inside its edge, over the image. */
+.photo {
+  aspect-ratio: 1; overflow: hidden; border-radius: var(--radius-small); outline: none;
+  &[data-focused] { outline: 3px solid var(--color-focus-ring); outline-offset: -3px; }
+}
+.photos .photo > * { width: 100%; height: 100%; max-width: none; max-height: none; min-width: 0; box-sizing: border-box; object-fit: cover; border-radius: 0; }
+.links { display: flex; flex-direction: column; }
+.link {
+  display: flex; flex-direction: column; gap: 2px; padding: 8px; border-radius: var(--radius-medium); outline: none; cursor: default;
+  &[data-hovered] { background: var(--color-bg-hover); }
+  &[data-focused] { background: var(--color-row-selected); color: var(--color-row-selected-text); }
+  & span { font-size: var(--font-size-small); color: var(--color-text-secondary); overflow-wrap: anywhere; }
+  &[data-focused] span { color: var(--color-row-selected-secondary); }
+}
+.hint { color: var(--color-text-secondary); font-size: 13px; }
+.footer { display: flex; justify-content: flex-end; }

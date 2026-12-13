@@ -1,0 +1,34 @@
+[package]
+name = "sm-assistant"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+crossbeam-channel.workspace = true
+jiff = "0.2.46"
+rusqlite.workspace = true
+schemars = "1.2.3"
+security-framework = "3.7.0"
+serde.workspace = true
+serde_json.workspace = true
+sm-ids.workspace = true
+sm-infra.workspace = true
+sm-message-store.workspace = true
+sm-model-api.workspace = true
+sm-search.workspace = true
+specta.workspace = true
+specta-typescript = "=0.0.15"
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+sm-contacts = { workspace = true, features = ["fake"] }
+sm-imessage-db = { workspace = true, features = ["fixture"] }
+sm-source.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

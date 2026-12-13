@@ -1,0 +1,65 @@
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--color-panel);
+  overflow: hidden;
+}
+
+.titlebar { flex: none; height: var(--titlebar-height); }
+
+.search {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  margin: 0 12px 8px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 7px;
+  background: var(--color-field);
+  color: var(--color-text-secondary);
+  font: inherit;
+  text-align: left;
+  outline: none;
+  &[data-focus-visible] { box-shadow: 0 0 0 2px var(--color-focus-ring); }
+}
+.glass { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+.shortcut { margin-left: auto; padding: 0 5px; border: 0.5px solid var(--color-border); border-radius: 4px; font: inherit; font-size: 11px; }
+.pins { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 8px 12px 12px; }
+.pinned {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0;
+  border: 0; border-radius: 8px; padding: 0; background: none; color: var(--color-text); font: inherit; font-size: 11px; outline: none;
+  & > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  &[data-focus-visible] { outline: 2px solid var(--color-focus-ring); outline-offset: 3px; }
+  &[data-hovered] { background: var(--color-bg-hover); }
+}
+.list { flex: 1; min-height: 0; overflow: auto; outline: none; }
+.error { margin: var(--space-2) var(--space-3); color: var(--color-text-secondary); }
+
+/* Must match Sidebar's virtualizer and scroll-to-selection arithmetic. */
+.item {
+  position: relative; display: flex; align-items: center; gap: 10px; box-sizing: border-box;
+  height: 58px; margin: 0 8px; padding: 8px 10px 8px 16px; border-radius: 8px; outline: none;
+  &[data-hovered] { background: var(--color-bg-hover); }
+  &[data-selected] { background: var(--color-row-selected); color: var(--color-row-selected-text); }
+  &[data-focus-visible] { box-shadow: inset 0 0 0 2px var(--color-focus-ring); }
+}
+/* In the row's left padding, as Messages places it; white on a selected row. */
+.unread {
+  position: absolute; left: 3px; top: 50%; width: 10px; height: 10px; margin-top: -5px;
+  border-radius: 50%; background: var(--color-accent);
+  .item[data-selected] & { background: var(--color-row-selected-text); }
+}
+.text { flex: 1; display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+.heading { display: flex; align-items: baseline; gap: var(--space-2); }
+.title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; }
+.pin { width: 10px; height: 10px; margin-right: 3px; fill: currentColor; }
+.time { flex: none; color: var(--color-text-secondary); font-size: var(--font-size-small); }
+.preview {
+  display: -webkit-box; max-height: 30px; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  font-size: 12px; line-height: 15px; color: var(--color-text-secondary); overflow-wrap: anywhere;
+}
+.item[data-selected] :is(.time, .preview) { color: var(--color-row-selected-secondary); }
+.draft { flex: none; padding-left: 66px; }

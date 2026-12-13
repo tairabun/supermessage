@@ -1,0 +1,81 @@
+.avatar {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  font-size: 15px;
+
+  &[data-size="28"] {
+    width: 28px;
+    height: 28px;
+    font-size: 11px;
+  }
+
+  &[data-size="44"] {
+    width: 44px;
+    height: 44px;
+    font-size: 18px;
+  }
+
+  &[data-size="30"] {
+    width: 30px;
+    height: 30px;
+    font-size: 12px;
+  }
+
+  &[data-size="56"] {
+    width: 56px;
+    height: 56px;
+    font-size: 20px;
+  }
+}
+
+.face,
+.back,
+.front {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  overflow: hidden;
+  /* Lit from above and shaded toward the rim, so a face reads as a sphere; a photo covers it. */
+  background: radial-gradient(circle at 50% 22%, rgb(255 255 255 / 0.28), rgb(255 255 255 / 0) 55%),
+    radial-gradient(circle at 50% 30%, rgb(0 0 0 / 0) 45%, rgb(0 0 0 / 0.38)) var(--avatar-gray);
+  color: #ffffff;
+  text-shadow: 0 1px 1px rgb(0 0 0 / 0.25);
+  font-weight: 600;
+  line-height: 1;
+}
+
+.face {
+  inset: 0;
+}
+
+/* A group: two faces on the diagonal, as Messages clusters them. */
+.back,
+.front {
+  width: 64%;
+  height: 64%;
+  font-size: 0.62em;
+}
+
+.back {
+  top: 0;
+  left: 0;
+}
+
+.front {
+  right: 0;
+  bottom: 0;
+  box-shadow: 0 0 0 1.5px var(--avatar-ring, var(--color-panel));
+}
+
+.silhouette {
+  width: 100%;
+  height: 100%;
+  fill: rgb(255 255 255 / 0.92);
+}
+
+.photo { width: 100%; height: 100%; object-fit: cover; }

@@ -1,0 +1,32 @@
+.tile {
+  max-width: 280px;
+  border-radius: var(--radius-large);
+  overflow: hidden;
+  outline: none;
+
+  &:focus-visible {
+    box-shadow: 0 0 0 3px var(--color-focus-ring);
+  }
+}
+
+.image {
+  display: block;
+  max-width: 280px;
+  max-height: 320px;
+}
+
+.placeholder {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 160px;
+  padding: 10px 12px;
+  border-radius: var(--radius-large);
+  background: var(--color-bubble);
+  color: var(--color-bubble-text);
+  overflow-wrap: anywhere;
+
+  & small {
+    color: var(--color-text-secondary);
+  }
+}

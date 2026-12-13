@@ -1,0 +1,100 @@
+/* Messages' message menu: a frosted panel, tapbacks in rows of six, then items with icons. It scrolls
+   where the window is too short for it, so nothing is drawn outside the panel. */
+.popover {
+  box-sizing: border-box;
+  width: 316px;
+  padding: 6px;
+  overflow-y: auto;
+  border-radius: var(--radius-panel);
+  background: color-mix(in srgb, var(--color-raised) 82%, transparent);
+  backdrop-filter: blur(30px) saturate(1.6);
+  box-shadow: var(--shadow-overlay);
+  outline: none;
+}
+
+.menu {
+  outline: none;
+}
+
+.tapbacks {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  justify-items: center;
+  padding: 2px 0;
+}
+
+.tapback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  font-size: 22px;
+  line-height: 1;
+  cursor: default;
+  outline: none;
+
+  &[data-focused] {
+    background: var(--color-bg-hover);
+  }
+
+  & .icon {
+    width: 22px;
+    height: 22px;
+  }
+}
+
+/* A tapback the user already left on this message; choosing it again removes it, as in Messages. */
+.mine {
+  background: var(--color-accent);
+
+  &[data-focused] {
+    background: var(--color-accent);
+    filter: brightness(1.1);
+  }
+}
+
+.haha {
+  font-size: 10px;
+  font-weight: 900;
+  line-height: 0.95;
+  text-align: center;
+  color: #3b82f6;
+  letter-spacing: -0.02em;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 26px;
+  padding: 0 var(--space-2);
+  border-radius: 5px;
+  font-size: var(--font-size-body);
+  cursor: default;
+  outline: none;
+
+  &[data-focused] {
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+  }
+}
+
+.icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.separator {
+  height: 1px;
+  margin: 5px var(--space-2);
+  border: none;
+  background: var(--color-border);
+}

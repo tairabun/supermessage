@@ -1,0 +1,89 @@
+.results {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-right: 1px solid var(--color-border);
+}
+
+.total {
+  margin: 0;
+  padding: var(--space-1) var(--space-4);
+  font-size: var(--font-size-small);
+  color: var(--color-text-secondary);
+}
+
+.error {
+  margin: var(--space-2);
+  color: var(--color-text-secondary);
+}
+
+/* With the list box item's padding, exactly the virtualizer's 58 px row. */
+.hit {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 42px;
+  line-height: 14px;
+  font-size: 12px;
+  min-width: 0;
+}
+
+.line {
+  display: flex;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.sender,
+.conversation,
+.snippet {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.sender {
+  font-weight: 600;
+}
+
+.conversation,
+.time,
+.labels {
+  color: var(--color-text-secondary);
+}
+
+.time {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.snippet mark {
+  color: inherit;
+  background: var(--color-match);
+  font-weight: 600;
+}
+
+.labels {
+  display: flex;
+  gap: var(--space-2);
+  font-size: var(--font-size-small);
+}
+
+.deleted {
+  color: var(--color-text);
+}
+
+:global([data-selected]) .hit :is(.conversation, .time, .labels),
+:global([data-focused]) .hit :is(.conversation, .time, .labels) { color: var(--color-row-selected-secondary); }
+:global([data-selected]) .snippet mark, :global([data-focused]) .snippet mark { background: rgb(255 255 255 / 0.3); }
+
+/* Exactly the virtualizer's 24 px heading. */
+.heading {
+  height: 24px;
+  padding: 0 var(--space-3);
+  line-height: 24px;
+  font-size: var(--font-size-small);
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}

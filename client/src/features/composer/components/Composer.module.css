@@ -1,0 +1,239 @@
+/* The message field as Messages draws it: one rounded field, with the send arrow inside its edge,
+   between two round buttons: attach before it and emoji after it. */
+.composer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  column-gap: var(--space-2);
+  padding: 8px 16px 16px;
+}
+
+.cancel {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--color-bg-hover);
+  color: inherit;
+  font-size: 10px;
+  line-height: 1;
+  outline: none;
+
+  &[data-focus-visible] {
+    box-shadow: 0 0 0 3px var(--color-focus-ring);
+  }
+}
+
+/* The files to send, above the field: each its picture or its name, with its remove button on its corner. */
+.attachments {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0 54px 8px;
+  padding: 0;
+  list-style: none;
+
+  & > li {
+    position: relative;
+    max-width: 200px;
+    padding: var(--space-1);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-large);
+    font-size: var(--font-size-small);
+    overflow-wrap: anywhere;
+  }
+
+  & .cancel {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    background: var(--color-panel);
+  }
+}
+
+/* The attach and emoji buttons: round, and as tall as the field at one line. */
+.bubble {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  background: var(--color-bg);
+  color: var(--color-text);
+  outline: none;
+
+  &[data-hovered] {
+    background: var(--color-bg-hover);
+  }
+
+  &[data-focus-visible] {
+    box-shadow: 0 0 0 3px var(--color-focus-ring);
+  }
+
+  &[data-disabled] {
+    opacity: 0.4;
+  }
+
+  & svg {
+    width: 18px;
+    height: 18px;
+    fill: currentColor;
+  }
+}
+
+.field {
+  position: relative;
+  flex: 1;
+  display: flex;
+  min-width: 0;
+}
+
+/* The people an `@` can mention, listed above the field. */
+.people {
+  position: absolute;
+  z-index: 1;
+  bottom: calc(100% + 6px);
+  left: 0;
+  box-sizing: border-box;
+  width: min(300px, 100%);
+  max-height: 220px;
+  margin: 0;
+  padding: 4px;
+  overflow: auto;
+  border: 0.5px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-panel);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+  list-style: none;
+
+  & > li {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    padding: 6px 10px;
+    border-radius: 6px;
+    white-space: nowrap;
+    cursor: default;
+  }
+
+  & > li[aria-selected="true"] {
+    background: var(--color-row-selected);
+    color: var(--color-row-selected-text);
+  }
+
+  & strong {
+    font-weight: 600;
+  }
+
+  & span {
+    overflow: hidden;
+    font-size: var(--font-size-small);
+    text-overflow: ellipsis;
+    opacity: 0.75;
+  }
+}
+
+/* The mentions in the text, tinted over the field's own text, which no part of can be styled: the
+   same box and type as the field, of which only the tint is drawn, and nothing takes the pointer. */
+.marks {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  padding: 7px 40px 7px 14px;
+  border: 1px solid transparent;
+  overflow: hidden;
+  color: transparent;
+  line-height: 18px;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  pointer-events: none;
+
+  & mark {
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--color-accent) 22%, transparent);
+    color: transparent;
+  }
+}
+
+.input {
+  flex: 1;
+  box-sizing: border-box;
+  min-height: 34px;
+  max-height: 200px;
+  padding: 7px 40px 7px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 17px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  line-height: 18px;
+  resize: none;
+  outline: none;
+  field-sizing: content;
+
+  &:focus,
+  [data-dropping] & { border-color: var(--color-accent); box-shadow: 0 0 0 3px var(--color-focus-ring); }
+
+  &::placeholder {
+    color: var(--color-text-secondary);
+    opacity: 0.7;
+  }
+
+  /* A New Message's text being sent. */
+  &:read-only {
+    color: var(--color-text-secondary);
+  }
+}
+
+.send {
+  /* Over the field it sits in, which is positioned for what shows over its text. */
+  position: relative;
+  align-self: flex-end;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  margin: 0 4px 4px -38px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--color-bubble-imessage);
+  outline: none;
+
+  &[data-service="text"] {
+    background: var(--color-bubble-text-message);
+  }
+
+  &[data-disabled] {
+    visibility: hidden;
+  }
+
+  &[data-focus-visible] {
+    box-shadow: 0 0 0 3px var(--color-focus-ring);
+  }
+
+  & svg {
+    width: 12px;
+    height: 12px;
+    fill: none;
+    stroke: #ffffff;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
+
+.error {
+  flex-basis: 100%;
+  margin: 4px 54px 0;
+  color: var(--color-danger);
+  font-size: var(--font-size-small);
+}

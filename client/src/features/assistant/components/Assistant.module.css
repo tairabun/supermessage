@@ -1,0 +1,33 @@
+/* The chat, where a conversation's timeline is: it scrolls, and its rows are a timeline's, each message
+   a conversation's bubble. */
+.chat {
+  height: 100%; overflow-y: auto; outline: none;
+  & > button { display: block; margin: var(--space-2) auto; }
+}
+.item { outline: none; }
+.citation {
+  margin: 0 1px; padding: 0 4px; border: 0; border-radius: 4px; background: var(--color-bubble-shade);
+  color: inherit; font: inherit; font-size: var(--font-size-small); outline: none;
+  &[data-focus-visible] { outline: 2px solid var(--color-focus-ring); }
+}
+/* Anything that is not a message: small, centered, quiet, as a timeline's notices are. */
+.note {
+  margin: 0; padding: 6px var(--space-6); color: var(--color-text-secondary);
+  font-size: var(--font-size-small); text-align: center;
+}
+
+/* Settings → Assistant: a label over each field, as a form in macOS Settings lays them. */
+.settings {
+  display: flex; flex-direction: column; align-items: stretch; gap: var(--space-2); margin: 0;
+  & p { margin: 0; }
+}
+.field {
+  display: flex; flex-direction: column; gap: 4px;
+  & label { color: var(--color-text-secondary); font-size: var(--font-size-small); }
+  & input, & select {
+    height: 24px; padding: 0 var(--space-2); border: 0.5px solid var(--color-border); border-radius: 6px;
+    background: var(--color-field); color: var(--color-text); font: inherit; outline: none;
+    &:focus-visible, &[data-focus-visible] { box-shadow: 0 0 0 3px var(--color-focus-ring); }
+  }
+}
+.buttons { display: flex; gap: var(--space-2); }

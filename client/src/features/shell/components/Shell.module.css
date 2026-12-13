@@ -1,0 +1,6 @@
+/* The update banner when there is one, the window's regions filling the rest, then the coverage line. */
+.main {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}

@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Core IPC and events for the main window; destroying it is the recovery screen's Quit; closing it is Close Tab on the only tab; dragging it is the header, sidebar top, and tab bar, which stand in for the hidden title bar; the save dialog picks where diagnostics go",
+  "windows": ["main"],
+  "permissions": ["core:default", "core:window:allow-destroy", "core:window:allow-close", "core:window:allow-start-dragging", "dialog:allow-save"]
+}

@@ -1,0 +1,27 @@
+[package]
+name = "sm-search"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+crossbeam-channel.workspace = true
+jiff = "0.2.46"
+rusqlite.workspace = true
+serde.workspace = true
+sm-ids.workspace = true
+sm-infra.workspace = true
+specta.workspace = true
+strsim = "0.11.1"
+thiserror.workspace = true
+tracing.workspace = true
+unicode-normalization = "0.1.26"
+
+[dev-dependencies]
+tempfile.workspace = true
+tracing-subscriber = "0.3.23"
+
+[lints]
+workspace = true

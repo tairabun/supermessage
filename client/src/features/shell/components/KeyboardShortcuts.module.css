@@ -1,0 +1,44 @@
+.hint {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.shortcuts {
+  border-collapse: collapse;
+
+  & th {
+    font-weight: normal;
+    text-align: left;
+  }
+
+  & th,
+  & td {
+    padding: var(--space-1) var(--space-2) var(--space-1) 0;
+  }
+}
+
+.recording {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 var(--space-3);
+  border-radius: 6px;
+  background: var(--color-selection);
+  color: var(--color-accent);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--color-focus-ring);
+}
+
+.note {
+  color: var(--color-text-secondary);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.emoji {
+  display: flex;
+  gap: var(--space-1);
+}

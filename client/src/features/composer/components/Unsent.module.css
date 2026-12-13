@@ -1,0 +1,44 @@
+/* Under a send's bubble, on the user's side, within the row's own margins. */
+.status {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  padding: 1px 24px 3px;
+  text-align: right;
+
+  & > * {
+    max-width: min(62%, 560px);
+    margin: 0;
+  }
+}
+
+/* A file on its way: its picture, or its name in a bubble the color of a sent one. */
+.file {
+  padding: 7px 12px;
+  border-radius: var(--radius-bubble);
+  background: var(--color-bubble-imessage);
+  color: #ffffff;
+  line-height: 17px;
+  overflow-wrap: anywhere;
+
+  &:has(img) {
+    padding: 0;
+    background: none;
+  }
+}
+
+/* A send that was not sent, or not confirmed, says so in the color of an error, never as delivered. */
+.note {
+  padding: 0 12px;
+  color: var(--color-danger);
+  font-size: var(--font-size-small);
+  font-weight: 500;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-1) 8px 0;
+}

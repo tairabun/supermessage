@@ -1,0 +1,68 @@
+.window {
+  display: grid;
+  grid-template-columns: 1fr;
+  grid-template-rows: auto minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+  background: var(--color-bg);
+
+  &[data-sidebar] {
+    grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  }
+}
+
+.sidebar {
+  box-sizing: border-box;
+  height: 100%;
+  min-height: 0;
+  border-right: 0.5px solid var(--color-border);
+  overflow: hidden;
+}
+
+.window[data-inactive] .sidebar {
+  --color-row-selected: var(--color-row-inactive);
+  --color-row-selected-text: var(--color-text);
+  --color-row-selected-secondary: var(--color-text-secondary);
+}
+
+/* A definite height, so the timeline row scrolls instead of growing with its messages, and a column no
+   wider than the window, whatever one line in it would take: a reply's quote, a long word being typed. */
+.conversation {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.timeline {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.composer {
+  position: relative;
+  min-height: 46px;
+}
+
+/* A New Message takes the timeline's and the composer's rows. */
+.newMessage {
+  grid-row: 2 / 4;
+  min-height: 0;
+}
+
+/* Across the window's top, as Safari and Superhuman place tabs. */
+.tabs {
+  grid-column: 1 / -1;
+}
+
+/* With tabs the traffic lights sit in the tab bar, so the sidebar's title bar shrinks to a margin. */
+.tabs:not(:empty) ~ .sidebar {
+  --titlebar-height: var(--space-3);
+}
+
+/* Without tabs, keep the native traffic lights clear when the conversation list is hidden. */
+.window:not([data-sidebar]) > .tabs:empty ~ .conversation > header {
+  --inset: 78px;
+}

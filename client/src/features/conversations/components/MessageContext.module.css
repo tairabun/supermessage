@@ -1,0 +1,10 @@
+.context {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: var(--space-3);
+}
+
+.title {
+  margin: var(--space-3) var(--space-4);
+  font-size: var(--font-size-title);
+}

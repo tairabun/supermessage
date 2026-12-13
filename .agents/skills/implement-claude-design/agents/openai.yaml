@@ -1,0 +1,4 @@
+interface:
+  display_name: "Implement Claude Design"
+  short_description: "Sync designs into verified Supermessage components"
+  default_prompt: "Use $implement-claude-design to implement the supplied Claude Design in Supermessage with a frozen contract and visual evidence."

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>NSContactsUsageDescription</key>
+	<string>Supermessage keeps names, photos, and contact details up to date from Contacts. Contact information stays on this Mac.</string>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Supermessage asks Messages to send the messages you write. It never sends anything you did not send.</string>
+</dict>
+</plist>

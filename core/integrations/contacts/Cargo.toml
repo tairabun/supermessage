@@ -1,0 +1,30 @@
+[package]
+name = "sm-contacts"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# An in-memory Contacts double for tests in this crate and in sm-message-store.
+fake = []
+
+[dependencies]
+block2 = "0.6.2"
+crossbeam-channel.workspace = true
+objc2 = "0.6.4"
+objc2-contacts = "0.3.2"
+objc2-foundation = "0.3.2"
+sm-infra.workspace = true
+serde.workspace = true
+specta.workspace = true
+thiserror.workspace = true
+
+# The workspace forbids unsafe code; this crate denies it instead, so only `src/system.rs`, the
+# Objective-C calls, can allow it.
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }

@@ -1,0 +1,40 @@
+[package]
+name = "sm-conversations"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+block2 = "0.6.2"
+crossbeam-channel.workspace = true
+objc2 = "0.6.4"
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFCGTypes"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSError", "NSString", "NSURL"] }
+objc2-quick-look-thumbnailing = { version = "0.3.2", default-features = false, features = ["std", "block2", "objc2-core-foundation", "objc2-uniform-type-identifiers", "QLThumbnailErrors", "QLThumbnailGenerationRequest", "QLThumbnailGenerator"] }
+objc2-uniform-type-identifiers = { version = "0.3.2", default-features = false, features = ["std", "UTCoreTypes", "UTType"] }
+rusqlite.workspace = true
+serde.workspace = true
+sha2.workspace = true
+sm-ids.workspace = true
+sm-infra.workspace = true
+sm-message-store.workspace = true
+specta.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+sm-contacts = { workspace = true, features = ["fake"] }
+sm-imessage-db = { workspace = true, features = ["fixture"] }
+sm-search.workspace = true
+sm-source.workspace = true
+tempfile.workspace = true
+
+# The workspace forbids unsafe code; this crate denies it instead, so only `src/quicklook.rs`, the
+# QuickLook Thumbnailing calls, can allow it.
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }

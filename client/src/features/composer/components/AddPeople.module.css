@@ -1,0 +1,26 @@
+/* Messages' Add sheet: the To: line, what it suggests listed under it in the dialog's own flow, then Cancel and Add. */
+.people {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+
+  & [role="listbox"] {
+    position: static;
+    width: auto;
+    box-shadow: none;
+  }
+
+  & [role="alert"],
+  & [role="status"] {
+    margin: 0;
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-small);
+  }
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}

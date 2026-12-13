@@ -1,0 +1,30 @@
+[package]
+name = "sm-message-store"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+crossbeam-channel.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sm-contacts.workspace = true
+sm-ids.workspace = true
+sm-infra.workspace = true
+sm-search.workspace = true
+sm-source.workspace = true
+specta.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+url = "2.5.8"
+
+[dev-dependencies]
+sm-contacts = { workspace = true, features = ["fake"] }
+sm-imessage-db = { workspace = true, features = ["fixture"] }
+tempfile.workspace = true
+
+[lints]
+workspace = true

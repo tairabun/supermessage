@@ -1,0 +1,304 @@
+/* A time between messages: the day in bold, then the time. */
+.divider {
+  display: block;
+  padding: 14px var(--space-4) 6px;
+  text-align: center;
+  font-size: var(--font-size-small);
+  color: var(--color-text-secondary);
+
+  & strong {
+    font-weight: 600;
+  }
+}
+
+.notice {
+  margin: 0;
+  padding: 6px var(--space-6);
+  text-align: center;
+  font-size: var(--font-size-small);
+  color: var(--color-text-secondary);
+}
+
+/* `--row-bg` is what a tapback and a sender's picture are ringed in. A thread's rows (`data-thread`,
+   the timeline's) show its conversation behind them. */
+.message {
+  --row-bg: var(--color-bg);
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 1px 24px;
+  background: var(--row-bg);
+
+  [data-thread] & {
+    background: none;
+  }
+
+  &[data-starts] {
+    padding-top: 7px;
+  }
+
+  &[data-from-me] {
+    justify-content: flex-end;
+  }
+}
+
+/* The selected part: a bubble, link, or unsent note takes a shade, tail included (`::before` inherits
+   it); an attachment dims. Parts take focus as ↑ and ↓
+   move it, and the shade shows which one, so none draws an outline. */
+[data-part] {
+  outline: none;
+}
+
+.content > [data-focused]:is(.bubble, .link, .unsent) {
+  background-image: linear-gradient(var(--color-bubble-shade), var(--color-bubble-shade));
+  border-radius: var(--radius-bubble);
+}
+
+.content > [data-focused]:not(.bubble, .link, .unsent) {
+  filter: brightness(0.8);
+}
+
+/* In a group, a column for the sender's picture beside the last bubble of their run, drawn over the
+   tail's cut-out so the cut never bites into it. */
+.picture {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  --avatar-ring: var(--row-bg);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  max-width: min(62%, 560px);
+
+  [data-from-me] > & {
+    align-items: flex-end;
+  }
+}
+
+.sender,
+.meta {
+  padding: 0 12px;
+  font-size: var(--font-size-small);
+  color: var(--color-text-secondary);
+}
+
+.meta {
+  font-weight: 500;
+}
+
+.content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: inherit;
+  gap: 2px;
+  max-width: 100%;
+
+  /* Room for the tapbacks that sit on the bubble's corner. */
+  &[data-reactions] {
+    margin-top: 14px;
+  }
+}
+
+.bubble,
+.link {
+  position: relative;
+  z-index: 0;
+  box-sizing: border-box;
+  max-width: 100%;
+  margin: 0;
+  padding: 7px 12px;
+  border-radius: var(--radius-bubble);
+  background: var(--color-bubble);
+  color: var(--color-bubble-text);
+  line-height: 17px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  -webkit-user-select: text;
+  user-select: text;
+  cursor: text;
+}
+
+.link {
+  cursor: pointer;
+}
+
+/* A person the text mentions, as Messages sets one. */
+.bubble strong {
+  font-weight: 600;
+}
+
+/* A message being edited, as Messages draws it: its text in an outlined field the shape of its
+   bubble, between a button that cancels the edit and one that sends it. */
+.editor {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  max-width: 100%;
+}
+
+.field {
+  display: flex;
+  min-width: 0;
+
+  & textarea {
+    box-sizing: border-box;
+    min-width: 64px;
+    max-width: 100%;
+    max-height: 200px;
+    padding: 6px 11px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-bubble);
+    background: var(--color-bg);
+    color: var(--color-text);
+    font: inherit;
+    line-height: 17px;
+    resize: none;
+    field-sizing: content;
+
+    &:focus {
+      border-color: var(--color-accent);
+      box-shadow: 0 0 0 3px var(--color-focus-ring);
+    }
+
+    /* An edit being sent. */
+    &:read-only {
+      color: var(--color-text-secondary);
+    }
+  }
+}
+
+.cancel,
+.save {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-bottom: 4px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--color-bg-hover);
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  line-height: 1;
+  outline: none;
+
+  &[data-focus-visible] {
+    box-shadow: 0 0 0 3px var(--color-focus-ring);
+  }
+
+  &[data-disabled] {
+    opacity: 0.4;
+  }
+}
+
+.save {
+  background: var(--color-bubble-imessage);
+
+  & svg {
+    width: 12px;
+    height: 12px;
+    fill: none;
+    stroke: #ffffff;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
+
+[data-from-me] .bubble {
+  background: var(--color-bubble-imessage);
+  color: #ffffff;
+}
+
+[data-from-me][data-service="text"] .bubble {
+  background: var(--color-bubble-text-message);
+}
+
+/* The tail of a run's last bubble or link card (the last thing in the message before its tapbacks):
+   a rounded wedge in the bubble's color, cut to a curve where it leaves the bubble, so it is the
+   same over whatever is behind it. */
+[data-tail] .content > :is(.bubble, .link):nth-last-child(1 of :not(ul))::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  bottom: 0;
+  left: -6px;
+  width: 20px;
+  height: 17px;
+  background: inherit;
+  border-bottom-right-radius: 15px 13px;
+  clip-path: path("M6 0H20V17H0V16.5A9 9 0 0 0 6 8Z");
+}
+
+[data-from-me][data-tail] .content > :is(.bubble, .link):nth-last-child(1 of :not(ul))::before {
+  left: auto;
+  right: -6px;
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 15px 13px;
+  clip-path: path("M14 0H0V17H20V16.5A9 9 0 0 1 14 8Z");
+}
+
+.unsent {
+  margin: 0;
+  padding: 2px 12px;
+  font-size: var(--font-size-small);
+  font-style: italic;
+  color: var(--color-text-secondary);
+}
+
+.link {
+  display: flex;
+  flex-direction: column;
+  cursor: default;
+
+  & span {
+    font-size: var(--font-size-small);
+    color: var(--color-text-secondary);
+  }
+}
+
+.reply {
+  max-width: 100%;
+  margin: 0 0 1px;
+  padding: 6px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  font-size: var(--font-size-small);
+  color: var(--color-text-secondary);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* A thread's replies, counted in a link that shows the thread, as Messages draws it. */
+.replies {
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--font-size-small);
+  color: var(--color-accent);
+  cursor: default;
+}
+
+/* Show Times: each message's time at the trailing edge of its row. */
+.time {
+  flex: none;
+  order: 1;
+  align-self: center;
+  margin-left: auto;
+  padding-left: var(--space-3);
+  font-size: var(--font-size-small);
+  color: var(--color-text-secondary);
+}

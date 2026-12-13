@@ -1,0 +1,117 @@
+.scroller {
+  height: 100%;
+  overflow-y: auto;
+  overflow-anchor: none;
+  outline: none;
+}
+
+/* Clipped to its own height, so a row sliding up into it never lengthens what the timeline scrolls. */
+.list {
+  position: relative;
+  overflow: clip;
+}
+
+/* A thread shows over its conversation, its messages at mid-height while they fit, as in Messages. */
+.timeline {
+  position: relative;
+  height: 100%;
+}
+
+.scroller[data-thread] {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+
+  & > .list {
+    flex: none;
+    margin-block: auto;
+  }
+}
+
+/* Under a thread the conversation stays where it is, blurred, muted, and dimmed as Messages has it,
+   but for the thread's own messages, which are lifted out of it once the thread, raised, shows them. */
+.item {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  outline: none;
+  transition: 320ms cubic-bezier(0.2, 0.9, 0.3, 1);
+  transition-property: filter, opacity;
+
+  [inert] > .list > &:not([data-lifted]) {
+    filter: blur(10px) saturate(0.5);
+    opacity: 0.5;
+  }
+
+  :has(+ [data-thread="raised"]) > .list > &[data-lifted] {
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .item {
+    transition: none;
+  }
+}
+
+/* The way back to the newest message: a round button over the timeline's bottom edge, above the
+   composer. It is placed in `.timeline`, not the scroller it is in, so it stays put as messages scroll. */
+.latest {
+  position: absolute;
+  bottom: var(--space-2);
+  left: 50%;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  translate: -50%;
+  border: none;
+  border-radius: 50%;
+  background: var(--color-raised);
+  box-shadow: 0 1px 6px rgb(0 0 0 / 0.18), 0 0 0 0.5px var(--color-border);
+  color: var(--color-accent);
+  outline: none;
+
+  &[data-pressed] {
+    filter: brightness(0.9);
+  }
+
+  &[data-focus-visible] {
+    box-shadow: 0 0 0 3px var(--color-focus-ring);
+  }
+
+  & svg {
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
+
+.empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  margin: 0;
+  font-size: var(--font-size-title);
+  color: var(--color-text-secondary);
+}
+
+.error {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-bg);
+  color: var(--color-text-secondary);
+}

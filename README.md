@@ -6,12 +6,32 @@ Supermessage reads the Messages history already on your Mac, keeps its own index
 
 Everything runs on your Mac. There is no Supermessage account and no Supermessage server.
 
+<p align="center">
+  <img src="docs/screenshots/conversation.png" alt="Supermessage showing a group conversation with tapbacks, a threaded reply, and link previews" width="900">
+</p>
+
 ## Features
 
 - **Search** across every conversation, with filters (`from:`, `in:`, `after:`, `before:`, `has:link`, `domain:`), typo tolerance, and a jump straight to the message in context.
 - **A Messages-style window**: conversations, tabs, threads, tapbacks, replies, mentions, edits, attachments, and links.
 - **Keyboard shortcuts for everything**, all customizable, plus a command list (⌘K).
 - **An optional AI assistant** (⇧⌘K) that answers questions about your messages and cites the ones it used. It runs on the model you choose (see below).
+
+## Screenshots
+
+**Search** with filters, and each result shown in its conversation:
+
+<img src="docs/screenshots/search.png" alt="Search for 'from:Maya friday' with a From Maya Chen filter, two results, and the selected message in context" width="900">
+
+**The assistant** answers from your messages and cites the ones it read:
+
+<img src="docs/screenshots/assistant.png" alt="The assistant answering two questions about a trip, with a citation after each fact" width="900">
+
+**The command list** (⌘K) finds any command and shows its shortcut:
+
+<img src="docs/screenshots/commands.png" alt="The command list open over a conversation" width="900">
+
+The people and messages in these screenshots are made up.
 
 ## Requirements
 

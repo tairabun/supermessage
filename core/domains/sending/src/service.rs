@@ -437,8 +437,28 @@ fn attempt(inner: &Inner, row: &Row, clock: &dyn Fn() -> UnixMs) -> Result<Outco
     })
 }
 
+/// Clears, in Messages, the unread marks of the conversation the message `guid` is in, as
+/// Messages does for a conversation the reader sends into there, while every message it marks
+/// unread there was sent no later than `by`, the moment the reader sent: one that is newer
+/// arrived after, and stays unread. Nothing is asked of Messages when it marks none. A failure
+/// is logged; the send stands either way.
+pub(crate) fn read_in_messages(inner: &Inner, guid: &str, by: UnixMs) {
+    let newest = match inner.store.unread_in_messages(guid, by) {
+        Ok(Some(newest)) => newest,
+        Ok(None) | Err(StoreError::NotFound) => return,
+        Err(error) => {
+            tracing::warn!(code = error.code(), "unread marks not read");
+            return;
+        }
+    };
+    if let Err(error) = inner.automation.mark_read(&newest) {
+        tracing::warn!(?error, "conversation left unread in Messages");
+    }
+}
+
 /// Matches operations awaiting observation against the user's imported messages, per
-/// conversation and in order, then moves submissions older than 60 s to `unknown`.
+/// conversation and in order, then moves submissions older than 60 s to `unknown`; the
+/// conversation of each send observed is then marked read in Messages (`read_in_messages`).
 pub(crate) fn observe(inner: &Inner, now: UnixMs) -> Result<(), SendingError> {
     let rows = inner.db.read(store::awaiting_observation)?;
     let mut conversations: HashMap<&ConversationKey, Vec<&Row>> = HashMap::new();
@@ -482,8 +502,23 @@ pub(crate) fn observe(inner: &Inner, now: UnixMs) -> Result<(), SendingError> {
             .iter()
             .flat_map(|o| o.messages.iter().map(|m| m.guid.as_str()));
         let claimed = inner.db.read(|tx| store::claimed(tx, guids))?;
+        let sent_at = |guid: &str| {
+            let mut messages = open.iter().flat_map(|o| o.messages.iter());
+            messages.find(|m| m.guid == guid).map(|m| m.sent_at)
+        };
+        // The newest message this pass observes in the conversation, and when it was sent.
+        let mut newest: Option<(String, UnixMs)> = None;
         for (id, guid) in observe::match_in_order(&open, &claimed) {
-            inner.transition(id, Transition::Observe(guid), now)?;
+            let at = sent_at(&guid);
+            if inner.transition(id, Transition::Observe(guid.clone()), now)?
+                && let Some(at) = at
+                && newest.as_ref().is_none_or(|(_, newest)| at >= *newest)
+            {
+                newest = Some((guid, at));
+            }
+        }
+        if let Some((guid, at)) = newest {
+            read_in_messages(inner, &guid, at);
         }
     }
     for row in &rows {

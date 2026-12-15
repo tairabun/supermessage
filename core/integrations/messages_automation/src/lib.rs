@@ -1,8 +1,9 @@
 //! The only code that drives Messages.app: the Automation permission through Apple Events, and
 //! sends through `osascript` with the chat GUID and the body or file passed as arguments, never as
 //! script text.
-//! A message's own actions (tapbacks, replies, edits), a new conversation's first message, and a
-//! message that mentions people go through Messages' interface with Accessibility.
+//! A message's own actions (tapbacks, replies, edits), a new conversation's first message, a
+//! message that mentions people, and a conversation's read mark go through Messages' interface
+//! with Accessibility.
 //! Callers take an [`Automation`], so tests use a double that never sends or launches Messages.
 
 mod accessibility;
@@ -81,6 +82,8 @@ pub trait Automation: Send + Sync {
     fn start_conversation(&self, addresses: &[&str], body: &str) -> Result<(), ActionError>;
     /// Adds the person at `address` to the group the message with `guid` is in.
     fn add_member(&self, guid: &str, address: &str) -> Result<(), ActionError>;
+    /// Marks read, in Messages, the conversation the message with `guid` is in.
+    fn mark_read(&self, guid: &str) -> Result<(), ActionError>;
 }
 
 /// Messages.app itself.
@@ -141,6 +144,10 @@ impl Automation for Messages {
 
     fn add_member(&self, guid: &str, address: &str) -> Result<(), ActionError> {
         actions::add_member(guid, address)
+    }
+
+    fn mark_read(&self, guid: &str) -> Result<(), ActionError> {
+        actions::mark_read(guid)
     }
 }
 

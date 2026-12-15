@@ -518,6 +518,31 @@ fn a_message_that_mentions_people_goes_through_messages_own_field() {
 }
 
 #[test]
+fn a_reply_or_a_mention_marks_its_conversation_read_in_messages() {
+    let h = Harness::imported();
+    let s = &h.sending;
+    s.reply_to_message(&guid(1), "On my way", &[]).unwrap();
+    s.send_mention(&dm(), "@alex hi", &["@alex".to_owned()])
+        .unwrap();
+    h.unread(1);
+    s.reply_to_message(&guid(1), "On my way", &[]).unwrap();
+    wait_until(|| h.automation.read() == [guid(1)]);
+    s.send_mention(&dm(), "@alex hi", &["@alex".to_owned()])
+        .unwrap();
+    wait_until(|| h.automation.read() == [guid(1), guid(1)]);
+    // Messages marks nothing else read: the sends before found nothing unread.
+    std::thread::sleep(Duration::from_millis(100));
+    assert_eq!(h.automation.read(), [guid(1), guid(1)]);
+    s.reply_to_message("known", "On my way", &[]).unwrap();
+    std::thread::sleep(Duration::from_millis(100));
+    assert_eq!(
+        h.automation.read().len(),
+        2,
+        "a message the store does not have"
+    );
+}
+
+#[test]
 fn a_conversation_starts_with_up_to_31_people_through_messages() {
     let h = Harness::new();
     let s = &h.sending;

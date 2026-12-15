@@ -223,6 +223,29 @@ fn unread_follows_chat_db_until_read_here() {
 }
 
 #[test]
+fn messages_unread_marks_are_found_only_up_to_a_time_whatever_is_read_here() {
+    let h = Harness::new(1..=3);
+    h.exec("UPDATE message SET is_finished = 1");
+    h.set(3, "is_read", &1);
+    h.sync(NOW);
+    let key = ConversationKey(DM.into());
+    h.store.mark_read(&key).unwrap();
+    let unread = |by| h.store.unread_in_messages(&guid(3), by).unwrap();
+    assert_eq!(
+        unread(SENT_AT + 3000),
+        Some(guid(2)),
+        "the newest of Messages' marks"
+    );
+    assert_eq!(unread(SENT_AT + 2000), Some(guid(2)), "sent at that time");
+    assert_eq!(unread(SENT_AT + 1999), None, "a newer one is unread");
+
+    h.exec("UPDATE message SET is_read = 1");
+    h.sync(NOW);
+    assert_eq!(unread(LATER), None, "none is unread");
+    not_found(h.store.unread_in_messages(&guid(9), LATER));
+}
+
+#[test]
 fn the_send_target_is_the_imessage_chat_else_the_latest() {
     let h = Harness::new(1..=3);
     h.exec(

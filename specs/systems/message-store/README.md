@@ -292,10 +292,12 @@ Visible and unsent messages with `from <= sent_at < to`, oldest first, at most 1
 ```rust
 pub fn send_target(&self, key: &ConversationKey) -> Result<SendTarget, StoreError>;
 pub fn sent_messages(&self, key: &ConversationKey, from: UnixMs, to: UnixMs) -> Result<Vec<SentMessage>, StoreError>;
+pub fn unread_in_messages(&self, guid: &str, by: UnixMs) -> Result<Option<String>, StoreError>;
 ```
 
 - `send_target`: the conversation's iMessage chat if it has one, else its chat with the latest `last_message_at`; recipients are that chat's member addresses, sorted; `generation` is the current generation id, so sending can refuse an operation queued against an earlier one. `NotFound` for an unknown key.
 - `sent_messages`: visible messages (not events) from the user in that conversation with `from <= sent_at <= to` (`0 <= to − from <=` 10 minutes, else `InvalidArgument`), oldest first, all of them, with an empty `body` for an attachment-only message and each attachment's name (empty when it has none) in `attachments`, by part. `NotFound` for an unknown key. Used by sending to observe its sends.
+- `unread_in_messages`: the GUID of the newest visible message `chat.db` marks unread (`message.unread`, mirrored as below) in the conversation the current generation's message `guid` is in, while its `sent_at` is no later than `by`; `None` when none is unread there or the newest is newer. Marks read here (`conversation_read`) are not consulted: these are Messages' own. One read, starting from the few unread messages (`message_unread`). `NotFound` when the current generation has no message `guid`. Sending calls it after a send to mark the conversation read in Messages ([sending](../sending/README.md#rust-api)). Test: `messages_unread_marks_are_found_only_up_to_a_time_whatever_is_read_here`.
 
 ```rust
 pub fn coverage(&self) -> Result<Coverage, StoreError>;

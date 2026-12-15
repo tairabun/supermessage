@@ -604,6 +604,20 @@ impl MessageStore {
         })
     }
 
+    /// The GUID of the newest visible message `chat.db` marks unread in the conversation the
+    /// message `guid` is in, while it was sent no later than `by`; `None` when none is unread
+    /// there, or the newest is newer. Marks read here are not consulted: these are Messages' own.
+    /// `NotFound` when the current generation has no message `guid`.
+    pub fn unread_in_messages(&self, guid: &str, by: UnixMs) -> Result<Option<String>, StoreError> {
+        self.read(|tx| {
+            let id = store::conversation_of(tx, guid)?.ok_or(StoreError::NotFound)?;
+            let newest = store::newest_unread(tx, id)?;
+            Ok(newest
+                .filter(|(_, sent_at)| *sent_at <= by)
+                .map(|(guid, _)| guid))
+        })
+    }
+
     /// Works when the source is unavailable, reporting its status.
     pub fn coverage(&self) -> Result<Coverage, StoreError> {
         let source = self.0.source.status();

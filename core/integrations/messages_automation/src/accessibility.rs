@@ -44,6 +44,9 @@ const DETAILS: &str = "DetailsHeaderTitle";
 const MEMBER: &str = "AvatarView-GroupParticipant";
 /// The `AXIdentifier` of the button beside a recipients field that shows Messages' contacts.
 const CONTACTS: &str = "ComposeRecipientAddButton";
+/// The `AXIdentifier` of the list of conversations beside the transcript, whose rows are its
+/// conversations and which selects the one the window shows.
+const CONVERSATIONS: &str = "ConversationList";
 /// A window's place and size, in the order they are set.
 const FRAME: [&str; 2] = ["AXPosition", "AXSize"];
 /// How far inside the frontmost window's frame Messages' window is put: its smallest (672 wide)
@@ -79,18 +82,8 @@ pub(crate) type Reading = [Option<String>; 4];
 
 impl Bubble {
     /// Its actions' raw names, e.g. `Name:Heart\nTarget:0x0\nSelector:(null)`.
-    #[allow(unsafe_code)]
     pub(crate) fn actions(&self) -> Vec<String> {
-        let mut names: *const CFArray = ptr::null();
-        // SAFETY: `names` is a valid pointer to write the copied array to.
-        let error = unsafe { self.0.copy_action_names(NonNull::from(&mut names)) };
-        let Some(names) = NonNull::new(names.cast_mut()).filter(|_| error == AXError::Success)
-        else {
-            return Vec::new();
-        };
-        // SAFETY: the copy rule hands this function the array's single retain, an array of strings.
-        let names: CFRetained<CFArray<CFString>> = unsafe { CFRetained::from_raw(names.cast()) };
-        names.iter().map(|name| name.to_string()).collect()
+        actions(&self.0)
     }
 
     pub(crate) fn perform(&self, raw_name: &str) -> bool {
@@ -132,6 +125,47 @@ impl Bubble {
         let window = attribute::<AXUIElement>(&self.0, "AXWindow")?;
         find(&window, &has("AXIdentifier", ENTRY)).map(Field)
     }
+
+    /// The row of the conversation this bubble is in: the one row the list of conversations in
+    /// its own window selects, which is the conversation that window shows. `None` while that
+    /// list selects none of its rows, or Messages does not answer.
+    pub(crate) fn conversation(&self) -> Option<Conversation> {
+        let window = attribute::<AXUIElement>(&self.0, "AXWindow")?;
+        let list = find(&window, &has("AXIdentifier", CONVERSATIONS))?;
+        let selected = |row: &CFRetained<AXUIElement>| {
+            attribute::<CFBoolean>(row, "AXSelected").is_some_and(|selected| selected.as_bool())
+        };
+        only(children(&list, "AXChildren").into_iter().filter(selected)).map(Conversation)
+    }
+}
+
+/// One conversation's row in Messages' list of conversations, whose named actions are the items
+/// of its menu there (`Pin`, `Mark as Read` or `Mark as Unread`, `Hide Alerts`, …).
+pub(crate) struct Conversation(CFRetained<AXUIElement>);
+
+impl Conversation {
+    /// Its actions' raw names, as a bubble's are.
+    pub(crate) fn actions(&self) -> Vec<String> {
+        actions(&self.0)
+    }
+
+    pub(crate) fn perform(&self, raw_name: &str) -> bool {
+        perform(&self.0, raw_name)
+    }
+}
+
+/// An element's actions' raw names.
+#[allow(unsafe_code)]
+fn actions(element: &AXUIElement) -> Vec<String> {
+    let mut names: *const CFArray = ptr::null();
+    // SAFETY: `names` is a valid pointer to write the copied array to.
+    let error = unsafe { element.copy_action_names(NonNull::from(&mut names)) };
+    let Some(names) = NonNull::new(names.cast_mut()).filter(|_| error == AXError::Success) else {
+        return Vec::new();
+    };
+    // SAFETY: the copy rule hands this function the array's single retain, an array of strings.
+    let names: CFRetained<CFArray<CFString>> = unsafe { CFRetained::from_raw(names.cast()) };
+    names.iter().map(|name| name.to_string()).collect()
 }
 
 /// A text field of Messages that a message is typed in.

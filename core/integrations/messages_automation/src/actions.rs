@@ -15,7 +15,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::accessibility::{self, Bubble, ESCAPE, RETURN, Typed};
+use crate::accessibility::{self, Bubble, Conversation, ESCAPE, RETURN, Typed};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ActionError {
@@ -41,6 +41,10 @@ const REPLY: &str = "Reply…";
 /// The action that turns the bubble into its message's editor, where Messages then waits, so
 /// `edit` is what performs it.
 const EDIT: &str = "Edit";
+/// The action of a conversation's row that clears every unread mark of the conversation.
+const MARK_READ: &str = "Mark as Read";
+/// The action a row offers in its place while the conversation has no unread mark.
+const MARK_UNREAD: &str = "Mark as Unread";
 /// How long Messages gets to open and highlight the message.
 const SHOW_TIMEOUT: Duration = Duration::from_secs(5);
 /// How long of that it gets before the message's thread is asked for it: Messages highlights none
@@ -223,6 +227,36 @@ pub fn mention(guid: &str, body: &str, mentions: &[&str]) -> Result<(), ActionEr
             field.set(&draft);
         }
         sent
+    })
+}
+
+/// Marks read, in Messages, the conversation the message with `guid` is in, as its row's own
+/// `Mark as Read` does, with nothing of Messages seen: the message's link shows the conversation,
+/// and the list of conversations in that window then selects its row. A row that offers
+/// `Mark as Unread` is read already, and is left as it is; once `Mark as Read` is performed, the
+/// row offering `Mark as Unread` in its place shows the conversation was marked. Messages sends
+/// the read receipts it would for the reader opening it there. `Unavailable` when no row is
+/// selected (a pinned conversation), or it offers neither action, or is still unread after.
+pub fn mark_read(guid: &str) -> Result<(), ActionError> {
+    with_bubble(guid, |bubble| {
+        let offers =
+            |row: &Conversation, action| row.actions().iter().any(|raw| label(raw) == Some(action));
+        let row = poll(STEP_TIMEOUT, || bubble.conversation()).ok_or(ActionError::Unavailable)?;
+        if offers(&row, MARK_UNREAD) {
+            return Ok(());
+        }
+        let raw = row
+            .actions()
+            .into_iter()
+            .find(|raw| label(raw) == Some(MARK_READ));
+        if !raw.is_some_and(|raw| row.perform(&raw)) {
+            return Err(ActionError::Unavailable);
+        }
+        // The row is read anew each time: Messages may draw it again once it is read.
+        let read = || bubble.conversation().filter(|row| offers(row, MARK_UNREAD));
+        poll(STEP_TIMEOUT, read)
+            .map(drop)
+            .ok_or(ActionError::Unavailable)
     })
 }
 
@@ -1079,6 +1113,24 @@ fn adds_a_real_member() {
     assert!(!accessibility::covered(), "the sheet is closed again");
     assert_eq!(accessibility::hidden(), !out);
     assert!(!out || accessibility::details() == details, "as they were");
+}
+
+/// `SM_MESSAGE_GUID=<guid> cargo test -p sm-messages-automation -- --ignored marks_a_real_conversation_read`
+/// marks read, in Messages, the conversation that message is in, twice: the second finds it read
+/// already. Messages must be left as it was found, hidden when it was.
+#[cfg(test)]
+#[test]
+#[ignore = "marks a real conversation read"]
+fn marks_a_real_conversation_read() {
+    let guid = std::env::var("SM_MESSAGE_GUID").expect("SM_MESSAGE_GUID");
+    let out = accessibility::has_window() && !accessibility::hidden();
+    let started = Instant::now();
+    mark_read(&guid).unwrap();
+    println!("marked in {:?}", started.elapsed());
+    let started = Instant::now();
+    mark_read(&guid).unwrap();
+    println!("found read in {:?}", started.elapsed());
+    assert_eq!(accessibility::hidden(), !out);
 }
 
 /// With `SM_EDIT=<text>` as well, changes the message's text to that; use a message you sent

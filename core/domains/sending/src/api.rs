@@ -390,7 +390,10 @@ impl Sending {
     ) -> Result<(), SendingError> {
         domain::check_body(body)?;
         let mentions: Vec<&str> = mentions.iter().map(String::as_str).collect();
-        Ok(self.0.automation.reply(guid, body, &mentions)?)
+        let by = now_ms();
+        self.0.automation.reply(guid, body, &mentions)?;
+        self.read_in_messages(guid, by);
+        Ok(())
     }
 
     /// Sends `body`, which mentions people, into the conversation from Messages' own field in the
@@ -413,7 +416,23 @@ impl Sending {
             .filter(|message| message.event.is_none() && message.state == MessageState::Visible);
         let shown = shown.next().ok_or(SendingError::NotFound)?;
         let mentions: Vec<&str> = mentions.iter().map(String::as_str).collect();
-        Ok(self.0.automation.mention(&shown.guid, body, &mentions)?)
+        let by = now_ms();
+        self.0.automation.mention(&shown.guid, body, &mentions)?;
+        self.read_in_messages(&shown.guid, by);
+        Ok(())
+    }
+
+    /// Marks read in Messages, after a send that went through its interface, the conversation
+    /// the message `guid` is in (`service::read_in_messages`), on a thread of its own so the
+    /// send's caller is not kept waiting for it.
+    fn read_in_messages(&self, guid: &str, by: UnixMs) {
+        let (inner, guid) = (self.0.clone(), guid.to_owned());
+        let spawned = std::thread::Builder::new()
+            .name("sending-read-mark".into())
+            .spawn(move || service::read_in_messages(&inner, &guid, by));
+        if spawned.is_err() {
+            tracing::warn!("conversation left unread in Messages");
+        }
     }
 
     /// Changes the text of one of the user's own messages to `body`, through Messages' editor in

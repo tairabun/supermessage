@@ -1556,6 +1556,36 @@ pub fn sent_messages(
         .collect::<rusqlite::Result<_>>()?)
 }
 
+/// The conversation of the current generation's message `guid`; `None` when there is no such message.
+pub fn conversation_of(tx: &Transaction, guid: &str) -> Result<Option<ConversationId>> {
+    Ok(tx
+        .prepare_cached(
+            "SELECT cm.conversation_id FROM message m
+             JOIN conversation_message cm ON cm.message_id = m.id
+             WHERE m.generation_id = (SELECT id FROM source_generation) AND m.source_guid = ?1
+             ORDER BY cm.conversation_id LIMIT 1",
+        )?
+        .query_row([guid], |row| Ok(ConversationId(row.get(0)?)))
+        .optional()?)
+}
+
+/// The GUID and time of the conversation's newest visible message that `chat.db` marks unread.
+pub fn newest_unread(
+    tx: &Transaction,
+    conversation: ConversationId,
+) -> Result<Option<(String, UnixMs)>> {
+    Ok(tx
+        .prepare_cached(
+            // CROSS JOIN starts from the few unread messages, never a long timeline.
+            "SELECT m.source_guid, cm.sent_at FROM message m CROSS JOIN conversation_message cm
+             WHERE m.unread = 1 AND m.state = 'visible' AND cm.message_id = m.id
+               AND cm.conversation_id = ?1
+             ORDER BY cm.sent_at DESC, cm.message_id DESC LIMIT 1",
+        )?
+        .query_row([conversation.0], |row| Ok((row.get(0)?, row.get(1)?)))
+        .optional()?)
+}
+
 /// Coverage counts over the current generation.
 pub struct Counts {
     pub messages: u64,

@@ -60,6 +60,8 @@ const PERSON: &str = "IMessage:+15555550101";
 struct FakeState {
     results: Mutex<VecDeque<Result<(), AutomationError>>>,
     sent: Mutex<Vec<(String, String)>>,
+    /// The GUID of the message each `mark_read` was asked to show its conversation by.
+    read: Mutex<Vec<String>>,
     /// While set, a send signals `entered` and waits on `release`.
     gate: Mutex<Option<(Sender<()>, Receiver<()>)>>,
 }
@@ -72,6 +74,11 @@ impl FakeAutomation {
     /// `(chat GUID, or "<account>:<handle>" for a person, body or file)` of every send so far.
     fn sent(&self) -> Vec<(String, String)> {
         self.0.sent.lock().unwrap().clone()
+    }
+
+    /// The message of each conversation marked read in Messages so far.
+    fn read(&self) -> Vec<String> {
+        self.0.read.lock().unwrap().clone()
     }
 
     /// Holds the next sends: returns a receiver of their start and a sender that releases each.
@@ -115,8 +122,10 @@ impl Automation for FakeAutomation {
     }
 
     fn message_actions(&self, guid: &str) -> Result<Vec<String>, ActionError> {
+        // The fixture conversation's received message is one Messages shows too.
         match guid {
             "known" => Ok(vec!["Heart".into(), "Reply…".into()]),
+            _ if guid == fixture::guid(1) => Ok(vec!["Reply…".into()]),
             _ => Err(ActionError::NotShown),
         }
     }
@@ -173,6 +182,11 @@ impl Automation for FakeAutomation {
         let added = (guid.into(), address.into());
         self.0.sent.lock().unwrap().push(added);
         self.start_conversation(&[address], "")
+    }
+
+    fn mark_read(&self, guid: &str) -> Result<(), ActionError> {
+        self.0.read.lock().unwrap().push(guid.into());
+        Ok(())
     }
 }
 
@@ -253,6 +267,23 @@ impl Harness {
                 [rowid],
             )
             .unwrap();
+    }
+
+    /// Has Messages mark the received message `rowid` of chat 1 unread, and waits until the store
+    /// finds it the newest it marks so: a fixture message is unfinished, which Messages never
+    /// counts unread.
+    fn unread(&self, rowid: i64) {
+        self.chat
+            .execute(
+                "UPDATE message SET is_finished = 1 WHERE ROWID = ?1",
+                [rowid],
+            )
+            .unwrap();
+        self.import.as_ref().unwrap().send(ImportCommand::Refresh);
+        wait_until(|| {
+            let newest = self.store.unread_in_messages(&guid(1), UnixMs::MAX);
+            newest.is_ok_and(|newest| newest == Some(guid(rowid)))
+        });
     }
 
     /// Imports the user's message `rowid`, sent at `sent_at`.

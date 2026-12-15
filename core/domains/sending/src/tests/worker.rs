@@ -156,6 +156,43 @@ fn three_identical_sends_are_observed_in_order() {
 }
 
 #[test]
+fn an_observed_send_marks_its_conversation_read_in_messages_unless_a_newer_message_is_unread() {
+    let h = Harness::imported();
+    h.sending.send(&id("a"), &dm(), "hi").unwrap();
+    assert!(h.submit(T));
+    h.sent_message(10, "hi", T + 500);
+    h.observe(T + 10_000);
+    assert_eq!(h.state("a"), OperationState::Observed);
+    assert!(
+        h.automation.read().is_empty(),
+        "Messages marks nothing unread"
+    );
+
+    h.unread(1);
+    h.sending.send(&id("b"), &dm(), "again").unwrap();
+    assert!(h.submit(T + 1000));
+    h.sent_message(11, "again", T + 1500);
+    h.observe(T + 10_000);
+    assert_eq!(
+        h.automation.read(),
+        [guid(1)],
+        "shown by its newest unread message"
+    );
+    h.observe(T + 20_000);
+    assert_eq!(h.automation.read(), [guid(1)], "once, as it is observed");
+
+    // A message that arrives after the send stays unread.
+    fixture::message(&h.chat, 200, &guid(200));
+    h.unread(200);
+    h.sending.send(&id("c"), &dm(), "later").unwrap();
+    assert!(h.submit(T + 2000));
+    h.sent_message(201, "later", T + 2500);
+    h.observe(T + 10_000);
+    assert_eq!(h.state("c"), OperationState::Observed);
+    assert_eq!(h.automation.read(), [guid(1)]);
+}
+
+#[test]
 fn a_same_text_message_outside_the_window_is_not_evidence() {
     let h = Harness::imported();
     h.sending.send(&id("a"), &dm(), "hi").unwrap();

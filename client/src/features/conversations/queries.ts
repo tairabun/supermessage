@@ -30,12 +30,23 @@ export const contactDetailsQuery = (participant: ParticipantId) => queryOptions(
   queryFn: () => commands.getContactDetails(participant),
 });
 
-export const sidebarQuery = infiniteQueryOptions({
-  queryKey: ["conversations", "list_conversations"],
-  queryFn: ({ pageParam }) => commands.listConversations(pageParam, SIDEBAR_PAGE),
-  initialPageParam: null as SidebarCursor | null,
-  getNextPageParam: (page) => page.next,
-});
+/** Every sidebar list's key starts so; `message-store-changed` refetches them all. */
+export const SIDEBAR_KEY = ["conversations", "list_conversations"] as const;
+
+/**
+ * The conversation list, or with `unread` only its unread conversations (Messages' View > Filter By >
+ * Unread) and the one `keep()` names at the time of each read, so the conversation shown stays listed
+ * once it has been read. Switching lists, the one shown stays until the other has loaded.
+ */
+export const sidebarQuery = (unread = false, keep: () => ConversationId | null = () => null) =>
+  infiniteQueryOptions({
+    queryKey: [...SIDEBAR_KEY, unread ? "unread" : "all"] as const,
+    queryFn: ({ pageParam }) => commands.listConversations(pageParam, SIDEBAR_PAGE, unread ? { Unread: { keep: keep() } } : "All"),
+    initialPageParam: null as SidebarCursor | null,
+    getNextPageParam: (page) => page.next,
+    // Only the other list's: a list started over (after a reset) shows nothing until it has loaded.
+    placeholderData: (previous, query) => (query?.queryKey[2] !== (unread ? "unread" : "all") ? previous : undefined),
+  });
 
 /** The Assistant's chat where a conversation's id goes: its row's key in the list, and what a tab on it holds. */
 export const ASSISTANT = "assistant";
@@ -49,16 +60,34 @@ export interface Listed {
 /** A row of the conversation list: a conversation, or the Assistant's chat. */
 export type Row = ConversationSummary | { id: typeof ASSISTANT; title: string; last_message_at: number | null; preview: string };
 
+/** A row the list draws at `slot` (or last, when it has fewer rows) rather than where its order puts it. */
+export interface Placed {
+  key: Row["id"];
+  slot: number;
+}
+
 /**
  * The list's rows: the loaded conversations as the store orders them, pinned first, with the Assistant's
  * chat among the others where its latest message places it, as a conversation's does, and before them
  * until it has one. A chat older than every loaded conversation waits for the page it belongs to (`more`).
+ * The `placed` row is moved to its slot.
  */
-export function rows(conversations: ConversationSummary[], listed: Listed | null, more: boolean): Row[] {
+export function rows(conversations: ConversationSummary[], listed: Listed | null, more: boolean, placed: Placed | null = null): Row[] {
+  return place(withAssistant(conversations, listed, more), placed);
+}
+
+function withAssistant(conversations: ConversationSummary[], listed: Listed | null, more: boolean): Row[] {
   if (!listed) return conversations;
   const index = conversations.findIndex(({ pinned, last_message_at }) => !pinned && (last_message_at ?? 0) < (listed.at ?? Infinity));
   if (index < 0 && more) return conversations;
   return (conversations as Row[]).toSpliced(index < 0 ? conversations.length : index, 0, { id: ASSISTANT, title: "Assistant", last_message_at: listed.at, preview: listed.preview });
+}
+
+function place(list: Row[], placed: Placed | null): Row[] {
+  const index = placed ? list.findIndex(({ id }) => id === placed.key) : -1;
+  if (!placed || index < 0) return list;
+  const rest = list.toSpliced(index, 1);
+  return rest.toSpliced(Math.min(placed.slot, rest.length), 0, list[index]!);
 }
 
 export const conversationQuery = (id: ConversationId) =>
@@ -217,7 +246,7 @@ export function openAttachment(attachment: AttachmentId): void {
 
 onEvent(events.messageStoreChanged, ({ conversations }) => {
   void queryClient.invalidateQueries({ queryKey: ["message_store", "get_contact_details"] });
-  void queryClient.invalidateQueries({ queryKey: sidebarQuery.queryKey });
+  void queryClient.invalidateQueries({ queryKey: SIDEBAR_KEY });
   void queryClient.invalidateQueries({ queryKey: ["conversations", "message_context"] });
   conversations.forEach((id) => {
     void queryClient.invalidateQueries({ queryKey: conversationQuery(id).queryKey });

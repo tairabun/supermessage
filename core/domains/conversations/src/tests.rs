@@ -17,7 +17,9 @@ use sm_contacts::{Contacts, fake::FakeContacts};
 use sm_ids::AttachmentId;
 use sm_imessage_db::fixture::{self, guid};
 use sm_infra::{Db, InfraError, Paths};
-use sm_message_store::{AUDIO_MESSAGE_UTI, HistoryProgress, MessageStore, StoreError};
+use sm_message_store::{
+    AUDIO_MESSAGE_UTI, HistoryProgress, MessageStore, SidebarFilter, StoreError,
+};
 use sm_search::Search;
 use sm_source::Source;
 use tempfile::TempDir;
@@ -132,7 +134,12 @@ impl Harness {
 
     /// The attachments of message 1, in `chat.db` order.
     fn attachments(&self) -> Vec<AttachmentId> {
-        let id = self.store.conversations(None, 1).unwrap().items[0].id;
+        let id = self
+            .store
+            .conversations(None, 1, SidebarFilter::All)
+            .unwrap()
+            .items[0]
+            .id;
         let page = self.store.timeline(id, None, 1).unwrap();
         let mut attachments = page.messages[0].attachments.clone();
         attachments.sort_by_key(|attachment| attachment.id.0);

@@ -422,7 +422,7 @@ it("lists every command on ⌘K and runs the chosen one", async () => {
   await screen.findByRole("main");
   fireEvent.keyDown(document.body, { key: "k", code: "KeyK", metaKey: true });
   const settings = await screen.findByRole("option", { name: /Settings…/ });
-  expect(screen.getAllByRole("option")).toHaveLength(30); // five shell, twenty conversations, four search commands, and the assistant's one; never the emoji shortcuts
+  expect(screen.getAllByRole("option")).toHaveLength(31); // five shell, twenty-one conversations, four search commands, and the assistant's one; never the emoji shortcuts
   fireEvent.click(settings);
   expect(await screen.findByRole("dialog", { name: "Settings" })).toBeTruthy();
 });
@@ -965,9 +965,10 @@ it("previews diagnostics and saves them where the user chooses", async () => {
 
 it("puts every command in the menu bar and runs the one chosen there", async () => {
   renderShell();
-  await waitFor(() => expect(commands.setMenu.mock.lastCall![0]).toHaveLength(40));
+  await waitFor(() => expect(commands.setMenu.mock.lastCall![0]).toHaveLength(41));
   const items = commands.setMenu.mock.lastCall![0];
   expect(items).toContainEqual({ id: "search.open", title: "Search Messages (/)" });
+  expect(items).toContainEqual({ id: "conversations.unread_filter", title: "Filter by Unread (⌃⌘U)" });
   expect(items).toContainEqual({ id: "shell.settings", title: "Settings… (⌘,)" });
   fire("menuCommandSelected", "shell.commands");
   expect(await screen.findByRole("dialog", { name: "Commands" })).toBeTruthy();

@@ -22,7 +22,7 @@ use sm_source::{
 
 use crate::{
     AttachmentFile, AttachmentView, ConversationSummary, LinkView, MessageState, MessageView,
-    Person, ReactionView, ReplyRef, SendTarget, SentMessage, Shared,
+    Person, ReactionView, ReplyRef, SendTarget, SentMessage, Shared, SidebarFilter,
     domain::{
         self,
         apply::{Link, Message},
@@ -1106,18 +1106,32 @@ pub fn conversation_id(tx: &Transaction, key: &ConversationKey) -> Result<Option
 const FILE_KIND: &str = "coalesce(nullif(a.mime_type, ''), a.uti) FROM attachment a
      WHERE a.message_id = m.id AND ifnull(a.name, '') NOT LIKE '%.pluginPayloadAttachment'";
 
+/// The ids of the conversations holding a visible message `chat.db` marks unread, sent after the
+/// conversation was last read here: `ConversationSummary::unread`. CROSS JOIN starts from the few
+/// unread messages, never a long timeline, and the set is read once per statement.
+const UNREAD_CONVERSATIONS: &str =
+    "SELECT cm.conversation_id FROM message m CROSS JOIN conversation_message cm
+     JOIN conversation uc ON uc.id = cm.conversation_id
+     LEFT JOIN conversation_read ur ON ur.conversation_key = uc.key
+     WHERE m.unread = 1 AND m.state = 'visible' AND cm.message_id = m.id
+       AND (ur.read_at IS NULL OR m.sent_at > ur.read_at)";
+
+/// `filter` as a sidebar page binds it: whether only unread conversations are listed, and the one kept.
+fn filter_params(filter: SidebarFilter) -> (bool, Option<i64>) {
+    match filter {
+        SidebarFilter::All => (false, None),
+        SidebarFilter::Unread { keep } => (true, keep.map(|id| id.0)),
+    }
+}
+
 pub fn summary(tx: &Transaction, id: ConversationId) -> Result<Option<ConversationSummary>> {
     let head = tx
-        .prepare_cached(
-            // CROSS JOIN starts from the few unread messages, never a long timeline.
+        .prepare_cached(&format!(
             "SELECT c.key, c.is_group, c.last_message_at, p.pinned_at IS NOT NULL,
-                 EXISTS (SELECT 1 FROM message m CROSS JOIN conversation_message cm
-                     WHERE m.unread = 1 AND m.state = 'visible' AND cm.message_id = m.id
-                       AND cm.conversation_id = c.id AND (r.read_at IS NULL OR m.sent_at > r.read_at))
-             FROM conversation c
-             LEFT JOIN conversation_pin p ON p.conversation_key = c.key
-             LEFT JOIN conversation_read r ON r.conversation_key = c.key WHERE c.id = ?1",
-        )?
+                     c.id IN ({UNREAD_CONVERSATIONS})
+                 FROM conversation c
+                 LEFT JOIN conversation_pin p ON p.conversation_key = c.key WHERE c.id = ?1"
+        ))?
         .query_row([id.0], |row| {
             Ok((
                 ConversationKey(row.get(0)?),
@@ -1221,40 +1235,46 @@ pub fn summary(tx: &Transaction, id: ConversationId) -> Result<Option<Conversati
     }))
 }
 
-/// Pinned conversations with a message after `(pinned_at, id)`, oldest pin first: `(id, pinned_at)`.
+/// Pinned conversations with a message after `(pinned_at, id)` that `filter` lists, oldest pin first: `(id, pinned_at)`.
 pub fn pinned_page(
     tx: &Transaction,
     after: (UnixMs, i64),
     take: usize,
+    filter: SidebarFilter,
 ) -> Result<Vec<(ConversationId, UnixMs)>> {
+    let (unread, keep) = filter_params(filter);
     Ok(tx
-        .prepare_cached(
+        .prepare_cached(&format!(
             "SELECT c.id, p.pinned_at FROM conversation_pin p JOIN conversation c ON c.key = p.conversation_key
              WHERE c.generation_id = (SELECT id FROM source_generation) AND c.last_message_at IS NOT NULL
                AND (p.pinned_at, c.id) > (?1, ?2)
-             ORDER BY p.pinned_at, c.id LIMIT ?3",
-        )?
-        .query_map(params![after.0, after.1, take as i64], |row| {
+               AND (NOT ?4 OR c.id IS ?5 OR c.id IN ({UNREAD_CONVERSATIONS}))
+             ORDER BY p.pinned_at, c.id LIMIT ?3"
+        ))?
+        .query_map(params![after.0, after.1, take as i64, unread, keep], |row| {
             Ok((ConversationId(row.get(0)?), row.get(1)?))
         })?
         .collect::<rusqlite::Result<_>>()?)
 }
 
-/// Unpinned conversations with a message before `(last_message_at, id)`, newest first.
+/// Unpinned conversations with a message before `(last_message_at, id)` that `filter` lists, newest first.
 pub fn recent_page(
     tx: &Transaction,
     before: (UnixMs, i64),
     take: usize,
+    filter: SidebarFilter,
 ) -> Result<Vec<(ConversationId, UnixMs)>> {
+    let (unread, keep) = filter_params(filter);
     Ok(tx
-        .prepare_cached(
+        .prepare_cached(&format!(
             "SELECT c.id, c.last_message_at FROM conversation c
              WHERE c.generation_id = (SELECT id FROM source_generation) AND c.last_message_at IS NOT NULL
                AND (c.last_message_at, c.id) < (?1, ?2)
                AND NOT EXISTS (SELECT 1 FROM conversation_pin p WHERE p.conversation_key = c.key)
-             ORDER BY c.last_message_at DESC, c.id DESC LIMIT ?3",
-        )?
-        .query_map(params![before.0, before.1, take as i64], |row| {
+               AND (NOT ?4 OR c.id IS ?5 OR c.id IN ({UNREAD_CONVERSATIONS}))
+             ORDER BY c.last_message_at DESC, c.id DESC LIMIT ?3"
+        ))?
+        .query_map(params![before.0, before.1, take as i64, unread, keep], |row| {
             Ok((ConversationId(row.get(0)?), row.get(1)?))
         })?
         .collect::<rusqlite::Result<_>>()?)

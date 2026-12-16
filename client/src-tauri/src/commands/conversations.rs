@@ -3,8 +3,8 @@ use sm_conversations::{ConversationsError, ThumbSize, Thumbnail};
 use sm_ids::{AttachmentId, ConversationId, ConversationKey, LinkId, MessageId};
 use sm_infra::InfraError;
 use sm_message_store::{
-    ContextView, ConversationSummary, MessageView, Shared, SidebarCursor, SidebarPage, StoreError,
-    TimelineCursor, TimelinePage,
+    ContextView, ConversationSummary, MessageView, Shared, SidebarCursor, SidebarFilter,
+    SidebarPage, StoreError, TimelineCursor, TimelinePage,
 };
 use tauri::{AppHandle, State, Url};
 use tauri_plugin_opener::OpenerExt as _;
@@ -18,8 +18,9 @@ pub async fn list_conversations(
     app: State<'_, App>,
     after: Option<SidebarCursor>,
     limit: u16,
+    filter: SidebarFilter,
 ) -> Result<SidebarPage, CommandError> {
-    Ok(app.message_store.conversations(after, limit)?)
+    Ok(app.message_store.conversations(after, limit, filter)?)
 }
 
 /// The conversation a new message to `addresses` belongs in, when one exists.

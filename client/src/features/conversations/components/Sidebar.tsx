@@ -1,11 +1,11 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { type KeyboardEvent, useEffect, useRef } from "react";
-import { Button, Collection, ListBox, ListBoxItem, ListBoxLoadMoreItem, ListLayout, Virtualizer } from "react-aria-components";
+import { type KeyboardEvent, useEffect, useLayoutEffect, useRef } from "react";
+import { Button, Collection, ListBox, ListBoxItem, ListBoxLoadMoreItem, ListLayout, ToggleButton, Virtualizer } from "react-aria-components";
 import { Button as TextButton } from "../../../ui";
 import { formatShortcut, runCommand, useCommand } from "../../shell";
 import { formatAddresses, formatListTime } from "../format";
 import { ASSISTANT, rows, sidebarQuery, type Row } from "../queries";
-import { focusComposer, getSelection, resumed, selectConversation, selectedRow, selectRow, useSelection } from "../selection";
+import { focusComposer, getSelection, listedAssistant, placedRow, resumed, selectConversation, selectedRow, selectRow, showUnreadOnly, useSelection } from "../selection";
 import { AssistantAvatar, Avatar } from "./Avatar";
 import styles from "./Sidebar.module.css";
 
@@ -18,14 +18,15 @@ const ROW = 58;
  * is a row among them, where its latest message places it (`rows`). React Aria's own
  * virtualizer renders only the rows in view but keeps every loaded row in the collection, so arrow
  * keys, Home and End, typeahead, and VoiceOver's position reach rows that are not mounted. The next
- * page loads near the end; a failed load stops until the reader retries.
+ * page loads near the end; a failed load stops until the reader retries. The filter beside the search
+ * field lists only unread conversations, and the one shown, as Messages' View > Filter By > Unread.
  */
 export function Sidebar() {
-  const { data, hasNextPage, isFetchingNextPage, isError, fetchNextPage, refetch } = useInfiniteQuery(sidebarQuery);
-  const conversations = data?.pages.flatMap((page) => page.items) ?? [];
   const selection = useSelection();
-  const { conversation: selected, newMessage, assistant, resume } = selection;
-  const list = rows(conversations, selection.listed, hasNextPage);
+  const { conversation: selected, newMessage, assistant, resume, unread } = selection;
+  const { data, hasNextPage, isFetching, isFetchingNextPage, isError, isPlaceholderData, fetchNextPage, refetch } = useInfiniteQuery(sidebarQuery(unread, () => getSelection().conversation));
+  const conversations = data?.pages.flatMap((page) => page.items) ?? [];
+  const list = rows(conversations, listedAssistant(selection), hasNextPage, placedRow(selection));
   const row = selectedRow(selection);
   const search = useCommand("search.open");
   const first = conversations[0]?.id;
@@ -51,15 +52,52 @@ export function Sidebar() {
     return () => window.removeEventListener("focus", focus);
   }, [hasSelection]);
 
-  // A selection made elsewhere (⌥↓, `openAtMessage`) scrolls its row into view.
+  // A selection made elsewhere (⌥↓, `openAtMessage`) scrolls its row into view. Switching between every
+  // conversation and the unread ones moves nothing, as in Messages: the selected row stays where it was
+  // drawn (the unread list draws it there, `filterUnread`), and a list shown again with the same row
+  // selected is where it was left. Each commit is compared with the one drawn before it (`drawn`).
   const index = list.findIndex(({ id }) => id === row);
+  const left = useRef<Partial<Record<"all" | "unread", { row: Row["id"] | null; scrollTop: number }>>>({});
+  const restore = useRef<{ scrollTop: number } | { offset: number } | null>(null);
+  useLayoutEffect(() => {
+    const element = ref.current?.querySelector<HTMLElement>('[role="listbox"]');
+    if (!element) return;
+    const before = drawn;
+    const name = (unread: boolean) => (unread ? "unread" : "all");
+    if (before.unread !== unread) {
+      left.current[name(before.unread)] = { row, scrollTop: before.scrollTop };
+      const back = left.current[name(unread)];
+      restore.current = back?.row === row ? { scrollTop: back.scrollTop } : before.index >= 0 ? { offset: before.index * ROW - before.scrollTop } : null;
+    }
+    // Until the other list has loaded, the one before is still drawn.
+    if (restore.current && !isPlaceholderData && (index >= 0 || !isFetching)) {
+      const to = restore.current;
+      restore.current = null;
+      if (index >= 0 || "scrollTop" in to) {
+        const top = "scrollTop" in to ? to.scrollTop : Math.max(0, index * ROW - to.offset);
+        element.scrollTop = top;
+        // Once the virtualizer has sized the new list, should it not have been yet.
+        requestAnimationFrame(() => element.scrollTop !== top && (element.scrollTop = top));
+      }
+    } else if (!restore.current && index >= 0 && index !== before.index) {
+      const top = index * ROW;
+      if (top < element.scrollTop) element.scrollTop = top;
+      else if (top + ROW > element.scrollTop + element.clientHeight) element.scrollTop = top + ROW - element.clientHeight;
+    }
+    drawn = { unread, index, scrollTop: element.scrollTop };
+  });
+  // The reader's own scrolling is where the list is drawn too.
   useEffect(() => {
-    const list = ref.current?.querySelector<HTMLElement>('[role="listbox"]');
-    if (index < 0 || !list) return;
-    const top = index * ROW;
-    if (top < list.scrollTop) list.scrollTop = top;
-    else if (top + ROW > list.scrollTop + list.clientHeight) list.scrollTop = top + ROW - list.clientHeight;
-  }, [index]);
+    const sidebar = ref.current;
+    const scrolled = ({ target }: Event) => {
+      if (target instanceof HTMLElement && target.getAttribute("role") === "listbox") drawn = { ...drawn, scrollTop: target.scrollTop };
+    };
+    sidebar?.addEventListener("scroll", scrolled, true);
+    return () => {
+      sidebar?.removeEventListener("scroll", scrolled, true);
+      drawn = { unread: false, index: -1, scrollTop: 0 };
+    };
+  }, []);
   // A tab shown again that the reader left here, or a new one, gives the selected row the keyboard back,
   // a frame later: by then the list has scrolled to the row and rendered it. Not once another tab shows.
   useEffect(() => {
@@ -84,14 +122,28 @@ export function Sidebar() {
   return (
     <div ref={ref} className={styles.sidebar} onKeyDownCapture={enter}>
       <div className={styles.titlebar} data-tauri-drag-region />
-      <Button className={styles.search} aria-label="Search" onPress={search.run}>
-        <svg viewBox="0 0 16 16" aria-hidden="true" className={styles.glass}>
-          <circle cx="6.75" cy="6.75" r="4.75" />
-          <path d="m10.5 10.5 3.75 3.75" />
-        </svg>
-        Search
-        {search.shortcut && <kbd className={styles.shortcut} aria-hidden="true">{formatShortcut(search.shortcut)}</kbd>}
-      </Button>
+      <div className={styles.tools}>
+        <Button className={styles.search} aria-label="Search" onPress={search.run}>
+          <svg viewBox="0 0 16 16" aria-hidden="true" className={styles.glass}>
+            <circle cx="6.75" cy="6.75" r="4.75" />
+            <path d="m10.5 10.5 3.75 3.75" />
+          </svg>
+          Search
+          {search.shortcut && <kbd className={styles.shortcut} aria-hidden="true">{formatShortcut(search.shortcut)}</kbd>}
+        </Button>
+        {/* Messages' filter glyph: three lines, each shorter, filled while it filters. */}
+        <ToggleButton
+          className={styles.filter}
+          aria-label="Show only unread conversations"
+          isSelected={unread}
+          onChange={filterUnread}
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <circle cx="8" cy="8" r="6.75" />
+            <path d="M4.75 6h6.5M6 8.25h4M7.25 10.5h1.5" />
+          </svg>
+        </ToggleButton>
+      </div>
       {conversations.some(({ pinned }) => pinned) && (
         <div className={styles.pins} role="group" aria-label="Pinned conversations">
           {conversations.filter(({ pinned }) => pinned).slice(0, 3).map((conversation) => (
@@ -119,6 +171,13 @@ export function Sidebar() {
           </span>
         </div>
       )}
+      {/* Messages' words for its own empty Unread list; the empty list stays below it to keep the keyboard. */}
+      {unread && list.length === 0 && !newMessage && data && !isPlaceholderData && !hasNextPage && !isError && (
+        <div className={styles.empty} role="status">
+          <p className={styles.emptyTitle}>No Unread Messages</p>
+          <p>Messages that are unread will appear here.</p>
+        </div>
+      )}
       <Virtualizer layout={ListLayout} layoutOptions={{ rowHeight: ROW }}>
         <ListBox
           aria-label="Conversations"
@@ -140,6 +199,19 @@ export function Sidebar() {
       )}
     </div>
   );
+}
+
+/** The list as last drawn: which list, its selected row's index, and its scroll. */
+let drawn = { unread: false, index: -1, scrollTop: 0 };
+
+/**
+ * Turns the unread filter on or off. Turned on, the unread list draws the selected row where it is drawn
+ * now: at the slot as far down the list as its top, the list scrolled by what is left of a row
+ * (`Sidebar`), or last when there are fewer unread conversations, so it does not move.
+ */
+export function filterUnread(unread: boolean): void {
+  const offset = drawn.index * ROW - drawn.scrollTop;
+  showUnreadOnly(unread, drawn.index >= 0 ? Math.max(0, Math.ceil(offset / ROW)) : null);
 }
 
 /** Focuses the selected conversation's row (else the conversation list), so ↑ and ↓ move from it. */

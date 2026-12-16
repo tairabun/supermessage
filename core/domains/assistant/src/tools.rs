@@ -3,7 +3,7 @@
 
 use crate::items::{ToolConversation, ToolFailure, ToolHit, ToolInput, ToolMessage, ToolOutput};
 use jiff::tz::TimeZone;
-use sm_message_store::{MessageStore, MessageView, Person};
+use sm_message_store::{MessageStore, MessageView, Person, SidebarFilter};
 use sm_search::{Search, SearchError, SearchRequest, Sort};
 
 use crate::domain::{MAX_MESSAGES, cut, local_days, local_time};
@@ -83,7 +83,7 @@ pub fn run(
             }
         }
         ToolInput::ListConversations { limit } => {
-            match store.conversations(None, u16::from(*limit).clamp(1, 100)) {
+            match store.conversations(None, u16::from(*limit).clamp(1, 100), SidebarFilter::All) {
                 Ok(page) => ToolOutput::Conversations {
                     conversations: page
                         .items

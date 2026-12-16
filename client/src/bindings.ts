@@ -22,7 +22,7 @@ export const commands = {
 	 *  A model needs a key: the first time, it is not `null`.
 	 */
 	setModel: (baseUrl: string, model: string, apiKey: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_model", { baseUrl, model, apiKey }, options),
-	listConversations: (after: SidebarCursor | null, limit: number, options?: InvokeOptions) => __TAURI_INVOKE<SidebarPage_Serialize>("list_conversations", { after, limit }, options),
+	listConversations: (after: SidebarCursor | null, limit: number, filter: SidebarFilter_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<SidebarPage_Serialize>("list_conversations", { after, limit, filter }, options),
 	getConversation: (id: ConversationId, options?: InvokeOptions) => __TAURI_INVOKE<ConversationSummary_Serialize>("get_conversation", { id }, options),
 	/**  The conversation a new message to `addresses` belongs in, when one exists. */
 	findConversation: (addresses: string[], options?: InvokeOptions) => __TAURI_INVOKE<ConversationSummary_Serialize | null>("find_conversation", { addresses }, options),
@@ -833,6 +833,31 @@ export type SidebarCursor = {
 	sort_at: number,
 	id: ConversationId,
 };
+
+/**
+ *  Which conversations the sidebar lists: all of them, or, as Messages' View > Filter By > Unread,
+ *  only the unread ones, and `keep` whether or not it is (the one shown, so reading it does not take
+ *  it out of the list).
+ */
+export type SidebarFilter = SidebarFilter_Serialize | SidebarFilter_Deserialize;
+
+/**
+ *  Which conversations the sidebar lists: all of them, or, as Messages' View > Filter By > Unread,
+ *  only the unread ones, and `keep` whether or not it is (the one shown, so reading it does not take
+ *  it out of the list).
+ */
+export type SidebarFilter_Deserialize = "All" | { Unread: {
+	keep?: ConversationId | null,
+} };
+
+/**
+ *  Which conversations the sidebar lists: all of them, or, as Messages' View > Filter By > Unread,
+ *  only the unread ones, and `keep` whether or not it is (the one shown, so reading it does not take
+ *  it out of the list).
+ */
+export type SidebarFilter_Serialize = "All" | { Unread: {
+	keep: ConversationId | null,
+} };
 
 export type SidebarPage = SidebarPage_Serialize | SidebarPage_Deserialize;
 

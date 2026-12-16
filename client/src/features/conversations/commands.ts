@@ -5,7 +5,7 @@ import { type CommandId, registerCommand, runCommand, settingsQuery } from "../s
 import { conversationQuery, openAttachment, rows, sidebarQuery } from "./queries";
 import { toggleAudioMessage } from "./components/AudioMessage";
 import { timelineActions } from "./components/Timeline";
-import { addPeople, closeTab, getSelection, jumpToLatest, newTab, selectedRow, selectRow, showTab, startNewMessage } from "./selection";
+import { addPeople, closeTab, getSelection, jumpToLatest, listedAssistant, newTab, selectedRow, selectRow, showTab, showUnreadOnly, startNewMessage } from "./selection";
 import { scrollTimeline } from "./timelineScroll";
 
 const selected = (): ConversationId | null => getSelection().conversation;
@@ -16,8 +16,8 @@ const scrollable = (): boolean => timelineActions.current !== null && uncovered(
 
 /** Selects the row `by` rows away in the sidebar's order, or the first when none is selected. */
 function step(by: 1 | -1): void {
-  const pages = queryClient.getQueryData(sidebarQuery.queryKey)?.pages ?? [];
-  const list = rows(pages.flatMap((page) => page.items), getSelection().listed, pages.at(-1)?.next != null);
+  const pages = queryClient.getQueryData(sidebarQuery(getSelection().unread).queryKey)?.pages ?? [];
+  const list = rows(pages.flatMap((page) => page.items), listedAssistant(getSelection()), pages.at(-1)?.next != null);
   const index = list.findIndex(({ id }) => id === selectedRow(getSelection()));
   const next = list[index < 0 ? 0 : index + by];
   if (next) selectRow(next.id);
@@ -155,6 +155,13 @@ export function registerConversationCommands(): () => void {
       defaultShortcut: "right",
       enabled: () => timelineActions.current?.thread !== undefined,
       run: () => timelineActions.current!.thread!(),
+    }),
+    registerCommand({
+      id: "conversations.unread_filter",
+      title: "Filter by Unread",
+      scope: "global",
+      defaultShortcut: "mod+ctrl+u",
+      run: () => showUnreadOnly(!getSelection().unread),
     }),
     registerCommand({ id: "conversations.new_message", title: "New Message", scope: "global", defaultShortcut: "mod+n", enabled: uncovered, run: () => startNewMessage() }),
     registerCommand({

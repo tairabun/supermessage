@@ -33,7 +33,8 @@ export interface Place {
  * `resume` asks the conversation list or the timeline to take the keyboard back once it shows, as
  * `compose` asks the composer. `assistant` shows the Assistant's chat in place of a conversation, until
  * one is shown or a New Message starts; `listed` is that chat as the conversation list rows it, `null`
- * while there is none to list.
+ * while there is none to list. `unread` lists only unread conversations, and the one shown, for every
+ * tab, until it is turned off.
  */
 export interface Selection {
   conversation: ConversationId | null;
@@ -49,9 +50,10 @@ export interface Selection {
   resume: Place | null;
   assistant: boolean;
   listed: Listed | null;
+  unread: boolean;
 }
 
-let selection: Selection = { conversation: null, focus: null, opened: 0, tabs: [null], tab: 0, compose: false, thread: null, newMessage: false, to: [], adding: false, resume: null, assistant: false, listed: null };
+let selection: Selection = { conversation: null, focus: null, opened: 0, tabs: [null], tab: 0, compose: false, thread: null, newMessage: false, to: [], adding: false, resume: null, assistant: false, listed: null, unread: false };
 /** What was shown before a New Message, shown again when it is cancelled. */
 let beforeNewMessage: ConversationId | typeof ASSISTANT | null = null;
 const listeners = new Set<() => void>();
@@ -66,6 +68,7 @@ document.addEventListener("focusin", ({ target }) => {
 });
 
 function update(next: Partial<Selection>): void {
+  const previous = selection;
   const merged = { ...selection, ...next };
   const same = merged.conversation === selection.conversation;
   const assistant = merged.conversation === null && !merged.newMessage && merged.assistant;
@@ -79,6 +82,8 @@ function update(next: Partial<Selection>): void {
     resume: same ? merged.resume : null,
     tabs: merged.tabs.with(merged.tab, assistant ? ASSISTANT : merged.conversation),
   };
+  // The unread list keeps the conversation shown: another shown, or one shown while the list was off, takes its place there.
+  if (selection.unread && (merged.conversation !== previous.conversation || !previous.unread)) void queryClient.invalidateQueries({ queryKey: sidebarQuery(true).queryKey });
   listeners.forEach((listener) => listener());
 }
 
@@ -135,11 +140,17 @@ export const showAssistant = (): void => update({ conversation: null, focus: nul
 /** Lists the Assistant's chat among the conversations as `listed` has it; `null` lists none. */
 export const listAssistant = (listed: Listed | null): void => update({ listed });
 
+/** The Assistant's chat as the list rows it: the unread list has it only while it shows, as it keeps a conversation shown. */
+export const listedAssistant = ({ unread, assistant, listed }: Selection): Listed | null => (unread && !assistant ? null : listed);
+
 /** The key of the list's selected row: the conversation shown, or the Assistant's chat. */
 export const selectedRow = ({ assistant, conversation }: Selection): ConversationId | typeof ASSISTANT | null => (assistant ? ASSISTANT : conversation);
 
 /** Shows what the list's row under `key` is of, as a click on it does. */
 export const selectRow = (key: ConversationId | typeof ASSISTANT): void => (key === ASSISTANT ? showAssistant() : selectConversation(key));
+
+/** Lists only unread conversations, and the one shown (`true`), or every conversation; Messages' View > Filter By > Unread. */
+export const showUnreadOnly = (unread: boolean): void => update({ unread });
 
 /** Shows Add People over the selected conversation (`true`), or ends it. */
 export const showAddPeople = (adding: boolean): void => update({ adding });
@@ -208,7 +219,7 @@ function show(tabs: Selection["tabs"], tab: number): void {
 
 /** Opens a tab on the sidebar's first conversation (else empty, until the sidebar selects it) and shows it. */
 export function newTab(): void {
-  const first = queryClient.getQueryData(sidebarQuery.queryKey)?.pages[0]?.items[0]?.id ?? null;
+  const first = queryClient.getQueryData(sidebarQuery(selection.unread).queryKey)?.pages[0]?.items[0]?.id ?? null;
   show([...selection.tabs, first], selection.tabs.length);
 }
 

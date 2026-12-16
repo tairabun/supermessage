@@ -1,11 +1,11 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { type KeyboardEvent, useEffect, useRef } from "react";
-import { Button, Collection, ListBox, ListBoxItem, ListBoxLoadMoreItem, ListLayout, Virtualizer } from "react-aria-components";
+import { Button, Collection, ListBox, ListBoxItem, ListBoxLoadMoreItem, ListLayout, ToggleButton, Virtualizer } from "react-aria-components";
 import { Button as TextButton } from "../../../ui";
 import { formatShortcut, runCommand, useCommand } from "../../shell";
 import { formatAddresses, formatListTime } from "../format";
 import { ASSISTANT, rows, sidebarQuery, type Row } from "../queries";
-import { focusComposer, getSelection, resumed, selectConversation, selectedRow, selectRow, useSelection } from "../selection";
+import { focusComposer, getSelection, listedAssistant, resumed, selectConversation, selectedRow, selectRow, showUnreadOnly, useSelection } from "../selection";
 import { AssistantAvatar, Avatar } from "./Avatar";
 import styles from "./Sidebar.module.css";
 
@@ -18,14 +18,15 @@ const ROW = 58;
  * is a row among them, where its latest message places it (`rows`). React Aria's own
  * virtualizer renders only the rows in view but keeps every loaded row in the collection, so arrow
  * keys, Home and End, typeahead, and VoiceOver's position reach rows that are not mounted. The next
- * page loads near the end; a failed load stops until the reader retries.
+ * page loads near the end; a failed load stops until the reader retries. The filter beside the search
+ * field lists only unread conversations, and the one shown, as Messages' View > Filter By > Unread.
  */
 export function Sidebar() {
-  const { data, hasNextPage, isFetchingNextPage, isError, fetchNextPage, refetch } = useInfiniteQuery(sidebarQuery);
-  const conversations = data?.pages.flatMap((page) => page.items) ?? [];
   const selection = useSelection();
-  const { conversation: selected, newMessage, assistant, resume } = selection;
-  const list = rows(conversations, selection.listed, hasNextPage);
+  const { conversation: selected, newMessage, assistant, resume, unread } = selection;
+  const { data, hasNextPage, isFetchingNextPage, isError, isPlaceholderData, fetchNextPage, refetch } = useInfiniteQuery(sidebarQuery(unread, () => getSelection().conversation));
+  const conversations = data?.pages.flatMap((page) => page.items) ?? [];
+  const list = rows(conversations, listedAssistant(selection), hasNextPage);
   const row = selectedRow(selection);
   const search = useCommand("search.open");
   const first = conversations[0]?.id;
@@ -84,14 +85,28 @@ export function Sidebar() {
   return (
     <div ref={ref} className={styles.sidebar} onKeyDownCapture={enter}>
       <div className={styles.titlebar} data-tauri-drag-region />
-      <Button className={styles.search} aria-label="Search" onPress={search.run}>
-        <svg viewBox="0 0 16 16" aria-hidden="true" className={styles.glass}>
-          <circle cx="6.75" cy="6.75" r="4.75" />
-          <path d="m10.5 10.5 3.75 3.75" />
-        </svg>
-        Search
-        {search.shortcut && <kbd className={styles.shortcut} aria-hidden="true">{formatShortcut(search.shortcut)}</kbd>}
-      </Button>
+      <div className={styles.tools}>
+        <Button className={styles.search} aria-label="Search" onPress={search.run}>
+          <svg viewBox="0 0 16 16" aria-hidden="true" className={styles.glass}>
+            <circle cx="6.75" cy="6.75" r="4.75" />
+            <path d="m10.5 10.5 3.75 3.75" />
+          </svg>
+          Search
+          {search.shortcut && <kbd className={styles.shortcut} aria-hidden="true">{formatShortcut(search.shortcut)}</kbd>}
+        </Button>
+        {/* Messages' filter glyph: three lines, each shorter, filled while it filters. */}
+        <ToggleButton
+          className={styles.filter}
+          aria-label="Show only unread conversations"
+          isSelected={unread}
+          onChange={showUnreadOnly}
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <circle cx="8" cy="8" r="6.75" />
+            <path d="M4.75 6h6.5M6 8.25h4M7.25 10.5h1.5" />
+          </svg>
+        </ToggleButton>
+      </div>
       {conversations.some(({ pinned }) => pinned) && (
         <div className={styles.pins} role="group" aria-label="Pinned conversations">
           {conversations.filter(({ pinned }) => pinned).slice(0, 3).map((conversation) => (
@@ -117,6 +132,13 @@ export function Sidebar() {
           <span className={styles.text}>
             <span className={styles.title}>New Message</span>
           </span>
+        </div>
+      )}
+      {/* Messages' words for its own empty Unread list; the empty list stays below it to keep the keyboard. */}
+      {unread && list.length === 0 && !newMessage && data && !isPlaceholderData && !hasNextPage && !isError && (
+        <div className={styles.empty} role="status">
+          <p className={styles.emptyTitle}>No Unread Messages</p>
+          <p>Messages that are unread will appear here.</p>
         </div>
       )}
       <Virtualizer layout={ListLayout} layoutOptions={{ rowHeight: ROW }}>

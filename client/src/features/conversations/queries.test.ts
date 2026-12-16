@@ -22,7 +22,8 @@ vi.mock("../../bindings", () => ({ commands: {}, events }));
 const { contactDetailsQuery, contextQuery, conversationQuery, rows, sidebarQuery, thumbnailQuery, timelineKey } = await import("./queries");
 
 const keys = {
-  sidebar: sidebarQuery.queryKey,
+  sidebar: sidebarQuery().queryKey,
+  unread: sidebarQuery(true).queryKey,
   timeline1: timelineKey(1),
   timeline2: timelineKey(2),
   conversation1: conversationQuery(1).queryKey,
@@ -45,7 +46,8 @@ afterEach(() => queryClient.clear());
 
 it("keys queries as [domain, command, ...args]", () => {
   expect(keys).toEqual({
-    sidebar: ["conversations", "list_conversations"],
+    sidebar: ["conversations", "list_conversations", "all"],
+    unread: ["conversations", "list_conversations", "unread"],
     timeline1: ["conversations", "load_timeline", 1],
     timeline2: ["conversations", "load_timeline", 2],
     conversation1: ["conversations", "get_conversation", 1],
@@ -56,10 +58,10 @@ it("keys queries as [domain, command, ...args]", () => {
   });
 });
 
-it("message-store-changed invalidates the sidebar, contexts, and only the listed conversations", () => {
+it("message-store-changed invalidates both sidebar lists, contexts, and only the listed conversations", () => {
   seed();
   fire("changed", { conversations: [1] });
-  expect(invalidated()).toEqual(["sidebar", "timeline1", "conversation1", "context"]);
+  expect(invalidated()).toEqual(["sidebar", "unread", "timeline1", "conversation1", "context"]);
 });
 
 it("thumbnail-ready invalidates only that attachment and size", () => {

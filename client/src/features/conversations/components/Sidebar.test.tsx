@@ -4,7 +4,7 @@ import { Providers, queryClient } from "../../../app/providers";
 import { dispatchKeydown } from "../../shell/registry";
 import { registerConversationCommands } from "../commands";
 import { formatListTime } from "../format";
-import { getSelection, selectConversation } from "../selection";
+import { getSelection, selectConversation, showUnreadOnly } from "../selection";
 import { summary } from "../testing";
 import { Sidebar } from "./Sidebar";
 
@@ -43,6 +43,7 @@ afterAll(() => {
 afterEach(() => {
   cleanup();
   queryClient.clear();
+  showUnreadOnly(false);
 });
 
 beforeEach(() => {
@@ -75,7 +76,7 @@ it("does not replace a conversation chosen while the first page is loading", asy
 it("keeps an empty conversation list unselected", async () => {
   commands.listConversations.mockResolvedValue({ items: [], next: null });
   render(<Providers><Sidebar /></Providers>);
-  await waitFor(() => expect(queryClient.getQueryState(["conversations", "list_conversations"])?.status).toBe("success"));
+  await waitFor(() => expect(queryClient.getQueryState(["conversations", "list_conversations", "all"])?.status).toBe("success"));
   expect(getSelection().conversation).toBeNull();
 });
 
@@ -118,8 +119,8 @@ it("lists conversations in the store's order with a pin mark, the latest message
   expect(within(screen.getAllByRole("option")[0]!).getByRole("img", { name: "Pinned" })).toBeTruthy();
   expect(screen.queryAllByRole("img", { name: "Pinned" })).toHaveLength(1);
   expect(commands.listConversations.mock.calls).toEqual([
-    [null, 100],
-    [{ pinned: false, sort_at: 900, id: 2 }, 100],
+    [null, 100, "All"],
+    [{ pinned: false, sort_at: 900, id: 2 }, 100, "All"],
   ]);
 });
 
@@ -183,6 +184,73 @@ it("marks only conversations with unread messages", async () => {
   const [alex, sam] = await screen.findAllByRole("option");
   expect(within(alex!).queryByRole("img", { name: "Unread" })).not.toBeNull();
   expect(within(sam!).queryByRole("img", { name: "Unread" })).toBeNull();
+});
+
+/** The store's answer to `listConversations` over `items`: under the unread filter, the unread ones and the one kept, in order. */
+function listing(items: ReturnType<typeof summary>[]) {
+  return async (_after: unknown, _limit: number, filter: "All" | { Unread: { keep: number | null } }) => ({
+    items: filter === "All" ? items : items.filter(({ id, unread }) => unread || id === filter.Unread.keep),
+    next: null,
+  });
+}
+
+it("lists only unread conversations and the one shown on the filter or ⌃⌘U, as Messages' Unread filter, until it is turned off", async () => {
+  let items = [summary(3, { title: "Book club", pinned: true }), summary(1, { title: "Alex Kim", unread: true }), summary(2, { title: "Sam" }), summary(4, { title: "Jo", unread: true })];
+  commands.listConversations.mockImplementation((after, limit, filter) => listing(items)(after, limit, filter));
+  render(<Providers><Sidebar /></Providers>);
+  // Each row's name: its text less its decorative picture, up to the time.
+  const titles = () =>
+    screen.getAllByRole("option").map((option) => {
+      const row = option.cloneNode(true) as Element;
+      row.querySelectorAll('[aria-hidden="true"]').forEach((element) => element.remove());
+      return row.textContent?.replace(/\d.*$/, "");
+    });
+  await waitFor(() => expect(selected()).toContain("Book club"));
+  const filter = screen.getByRole("button", { name: "Show only unread conversations" });
+  expect(filter.getAttribute("aria-pressed")).toBe("false");
+
+  fireEvent.click(filter);
+  expect(filter.getAttribute("aria-pressed")).toBe("true");
+  expect(commands.listConversations).toHaveBeenLastCalledWith(null, 100, { Unread: { keep: 3 } });
+  // The conversation shown stays listed, read as it is, so the selection stays where it was.
+  await waitFor(() => expect(titles()).toHaveLength(3));
+  expect(titles()).toEqual(["Book club", "Alex Kim", "Jo"]);
+  expect(screen.queryByRole("group", { name: "Pinned conversations" })?.textContent).toContain("Book club");
+
+  // Another shown takes its place: the one read before goes, and the one now shown stays once read.
+  fireEvent.click(screen.getAllByRole("option")[1]!);
+  await waitFor(() => expect(titles()).toHaveLength(2));
+  expect(commands.listConversations).toHaveBeenLastCalledWith(null, 100, { Unread: { keep: 1 } });
+  items = items.map((item) => (item.id === 1 ? { ...item, unread: false } : item));
+  act(() => callbacks.get("messageStoreChanged")?.forEach((callback) => callback({ payload: { conversations: [1] } })));
+  await waitFor(() => expect(within(screen.getAllByRole("option")[0]!).queryByRole("img", { name: "Unread" })).toBeNull());
+  expect(commands.listConversations).toHaveBeenLastCalledWith(null, 100, { Unread: { keep: 1 } });
+  expect(selected()).toContain("Alex Kim");
+  expect(titles()).toEqual(["Alex Kim", "Jo"]);
+
+  // ⌥↓ moves over the filtered list.
+  fireEvent.keyDown(document.body, { key: "ArrowDown", code: "ArrowDown", altKey: true });
+  expect(getSelection().conversation).toBe(4);
+
+  fireEvent.keyDown(document.body, { key: "u", code: "KeyU", metaKey: true, ctrlKey: true });
+  await waitFor(() => expect(titles()).toHaveLength(4));
+  expect(filter.getAttribute("aria-pressed")).toBe("false");
+  expect(selected()).toContain("Jo");
+});
+
+it("says so when nothing is unread", async () => {
+  commands.listConversations.mockImplementation(listing([summary(1, { title: "Alex Kim" })]));
+  render(<Providers><Sidebar /></Providers>);
+  await waitFor(() => expect(getSelection().conversation).toBe(1));
+  expect(screen.queryByRole("status")).toBeNull();
+  fireEvent.keyDown(document.body, { key: "u", code: "KeyU", metaKey: true, ctrlKey: true });
+  // The conversation shown is still listed, so the list is not empty yet.
+  await waitFor(() => expect(commands.listConversations).toHaveBeenLastCalledWith(null, 100, { Unread: { keep: 1 } }));
+  expect(screen.queryByRole("status")).toBeNull();
+  act(() => callbacks.get("messageStoreReset")?.forEach((callback) => callback({ payload: null })));
+  const empty = await screen.findByRole("status");
+  expect(empty.textContent).toBe("No Unread MessagesMessages that are unread will appear here.");
+  expect(screen.queryAllByRole("option")).toHaveLength(0);
 });
 
 it("stops loading pages after a failure until the reader retries", async () => {

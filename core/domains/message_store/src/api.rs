@@ -69,6 +69,18 @@ pub struct SidebarCursor {
     pub id: ConversationId,
 }
 
+/// Which conversations the sidebar lists: all of them, or, as Messages' View > Filter By > Unread,
+/// only the unread ones, and `keep` whether or not it is (the one shown, so reading it does not take
+/// it out of the list).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, specta::Type)]
+pub enum SidebarFilter {
+    #[default]
+    All,
+    Unread {
+        keep: Option<ConversationId>,
+    },
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, specta::Type)]
 pub struct SidebarPage {
     pub items: Vec<ConversationSummary>,
@@ -320,6 +332,7 @@ impl MessageStore {
         &self,
         after: Option<SidebarCursor>,
         limit: u16,
+        filter: SidebarFilter,
     ) -> Result<SidebarPage, StoreError> {
         check(PAGE.contains(&limit))?;
         let take = usize::from(limit) + 1;
@@ -331,7 +344,7 @@ impl MessageStore {
                 Some(_) => None,
             };
             if let Some(after) = pinned_after {
-                let pinned = store::pinned_page(tx, after, take)?;
+                let pinned = store::pinned_page(tx, after, take, filter)?;
                 ids.extend(pinned.into_iter().map(|(id, at)| (true, id, at)));
             }
             if ids.len() < take {
@@ -339,7 +352,7 @@ impl MessageStore {
                     Some(cursor) if !cursor.pinned => (cursor.sort_at, cursor.id.0),
                     _ => (UnixMs::MAX, i64::MAX),
                 };
-                let recent = store::recent_page(tx, before, take - ids.len())?;
+                let recent = store::recent_page(tx, before, take - ids.len(), filter)?;
                 ids.extend(recent.into_iter().map(|(id, at)| (false, id, at)));
             }
             let next = (ids.len() == take).then(|| {

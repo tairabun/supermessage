@@ -10,7 +10,7 @@ use sm_source::{
 };
 
 use super::*;
-use crate::{ContactsAccess, HistoryProgress, MessageView, Shared, TimelineCursor};
+use crate::{ContactsAccess, HistoryProgress, MessageView, Shared, SidebarFilter, TimelineCursor};
 
 fn guids(messages: &[MessageView]) -> Vec<String> {
     messages.iter().map(|m| m.guid.clone()).collect()
@@ -113,6 +113,20 @@ fn timelines_page_both_ways_and_context_keeps_only_its_focus_recently_deleted() 
     not_found(h.store.transcript(ConversationId(999), 0, 1));
 }
 
+/// Every title the sidebar lists under `filter`, read a page of one at a time.
+fn titles(h: &Harness, filter: SidebarFilter) -> Vec<String> {
+    let mut titles = Vec::new();
+    let mut after = None;
+    loop {
+        let page = h.store.conversations(after, 1, filter).unwrap();
+        titles.extend(page.items.into_iter().map(|c| c.title));
+        match page.next {
+            Some(next) => after = Some(next),
+            None => return titles,
+        }
+    }
+}
+
 /// Chats 2–4 are groups with handle 1; message `n + 1` lands in chat `n`.
 fn groups(h: &Harness) {
     h.exec(
@@ -132,18 +146,7 @@ fn the_sidebar_puts_pins_first_then_the_latest_and_pages_by_cursor() {
     groups(&h);
     h.sync(NOW);
     let key = ConversationKey(DM.into());
-    let titles = |h: &Harness| -> Vec<String> {
-        let mut titles = Vec::new();
-        let mut after = None;
-        loop {
-            let page = h.store.conversations(after, 1).unwrap();
-            titles.extend(page.items.into_iter().map(|c| c.title));
-            match page.next {
-                Some(next) => after = Some(next),
-                None => return titles,
-            }
-        }
-    };
+    let titles = |h: &Harness| titles(h, SidebarFilter::All);
     assert_eq!(
         titles(&h),
         ["Three", "Two", "+15555550101"],
@@ -165,18 +168,58 @@ fn the_sidebar_puts_pins_first_then_the_latest_and_pages_by_cursor() {
         })
     );
     assert_eq!(titles(&h), ["+15555550101", "Three", "Two"]);
-    let page = h.store.conversations(None, 200).unwrap();
+    let page = h
+        .store
+        .conversations(None, 200, SidebarFilter::All)
+        .unwrap();
     assert!(page.items[0].pinned && page.next.is_none());
     assert_eq!(page.items[0].preview.as_deref(), Some("message 2"));
     h.store.unpin(&key).unwrap();
     assert_eq!(titles(&h), ["Three", "Two", "+15555550101"]);
 
-    invalid(h.store.conversations(None, 0));
-    invalid(h.store.conversations(None, 201));
+    invalid(h.store.conversations(None, 0, SidebarFilter::All));
+    invalid(h.store.conversations(None, 201, SidebarFilter::All));
     not_found(h.store.pin(&ConversationKey("dm:nobody".into())));
     not_found(
         h.store
             .conversation_by_key(&ConversationKey("dm:nobody".into())),
+    );
+}
+
+#[test]
+fn the_unread_filter_lists_only_unread_conversations_and_the_one_kept() {
+    let h = Harness::new(1..=5);
+    groups(&h);
+    h.exec("UPDATE message SET is_finished = 1, is_read = 1");
+    h.set(4, "is_read", &0);
+    h.sync(NOW);
+    let dm = h.conversation(DM);
+    let unread = |keep| SidebarFilter::Unread { keep };
+    assert_eq!(titles(&h, unread(None)), ["Three"], "only the unread one");
+    assert_eq!(
+        titles(&h, unread(Some(dm))),
+        ["Three", "+15555550101"],
+        "the kept one in its place, though read"
+    );
+
+    let key = ConversationKey(DM.into());
+    h.store.pin(&key).unwrap();
+    assert_eq!(
+        titles(&h, unread(None)),
+        ["Three"],
+        "a read pin is not listed"
+    );
+    assert_eq!(titles(&h, unread(Some(dm))), ["+15555550101", "Three"]);
+    h.store.unpin(&key).unwrap();
+
+    let three = h.store.conversations(None, 1, unread(None)).unwrap().items[0].clone();
+    assert!(three.unread);
+    h.store.mark_read(&three.key).unwrap();
+    assert!(titles(&h, unread(None)).is_empty(), "read here");
+    assert_eq!(titles(&h, unread(Some(three.id))), ["Three"]);
+    assert_eq!(
+        titles(&h, SidebarFilter::All),
+        ["Three", "Two", "+15555550101"]
     );
 }
 

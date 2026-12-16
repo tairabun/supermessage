@@ -1,11 +1,11 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { type KeyboardEvent, useEffect, useRef } from "react";
+import { type KeyboardEvent, useEffect, useLayoutEffect, useRef } from "react";
 import { Button, Collection, ListBox, ListBoxItem, ListBoxLoadMoreItem, ListLayout, ToggleButton, Virtualizer } from "react-aria-components";
 import { Button as TextButton } from "../../../ui";
 import { formatShortcut, runCommand, useCommand } from "../../shell";
 import { formatAddresses, formatListTime } from "../format";
 import { ASSISTANT, rows, sidebarQuery, type Row } from "../queries";
-import { focusComposer, getSelection, listedAssistant, resumed, selectConversation, selectedRow, selectRow, showUnreadOnly, useSelection } from "../selection";
+import { focusComposer, getSelection, listedAssistant, placedRow, resumed, selectConversation, selectedRow, selectRow, showUnreadOnly, useSelection } from "../selection";
 import { AssistantAvatar, Avatar } from "./Avatar";
 import styles from "./Sidebar.module.css";
 
@@ -24,9 +24,9 @@ const ROW = 58;
 export function Sidebar() {
   const selection = useSelection();
   const { conversation: selected, newMessage, assistant, resume, unread } = selection;
-  const { data, hasNextPage, isFetchingNextPage, isError, isPlaceholderData, fetchNextPage, refetch } = useInfiniteQuery(sidebarQuery(unread, () => getSelection().conversation));
+  const { data, hasNextPage, isFetching, isFetchingNextPage, isError, isPlaceholderData, fetchNextPage, refetch } = useInfiniteQuery(sidebarQuery(unread, () => getSelection().conversation));
   const conversations = data?.pages.flatMap((page) => page.items) ?? [];
-  const list = rows(conversations, listedAssistant(selection), hasNextPage);
+  const list = rows(conversations, listedAssistant(selection), hasNextPage, placedRow(selection));
   const row = selectedRow(selection);
   const search = useCommand("search.open");
   const first = conversations[0]?.id;
@@ -52,15 +52,52 @@ export function Sidebar() {
     return () => window.removeEventListener("focus", focus);
   }, [hasSelection]);
 
-  // A selection made elsewhere (⌥↓, `openAtMessage`) scrolls its row into view.
+  // A selection made elsewhere (⌥↓, `openAtMessage`) scrolls its row into view. Switching between every
+  // conversation and the unread ones moves nothing, as in Messages: the selected row stays where it was
+  // drawn (the unread list draws it there, `filterUnread`), and a list shown again with the same row
+  // selected is where it was left. Each commit is compared with the one drawn before it (`drawn`).
   const index = list.findIndex(({ id }) => id === row);
+  const left = useRef<Partial<Record<"all" | "unread", { row: Row["id"] | null; scrollTop: number }>>>({});
+  const restore = useRef<{ scrollTop: number } | { offset: number } | null>(null);
+  useLayoutEffect(() => {
+    const element = ref.current?.querySelector<HTMLElement>('[role="listbox"]');
+    if (!element) return;
+    const before = drawn;
+    const name = (unread: boolean) => (unread ? "unread" : "all");
+    if (before.unread !== unread) {
+      left.current[name(before.unread)] = { row, scrollTop: before.scrollTop };
+      const back = left.current[name(unread)];
+      restore.current = back?.row === row ? { scrollTop: back.scrollTop } : before.index >= 0 ? { offset: before.index * ROW - before.scrollTop } : null;
+    }
+    // Until the other list has loaded, the one before is still drawn.
+    if (restore.current && !isPlaceholderData && (index >= 0 || !isFetching)) {
+      const to = restore.current;
+      restore.current = null;
+      if (index >= 0 || "scrollTop" in to) {
+        const top = "scrollTop" in to ? to.scrollTop : Math.max(0, index * ROW - to.offset);
+        element.scrollTop = top;
+        // Once the virtualizer has sized the new list, should it not have been yet.
+        requestAnimationFrame(() => element.scrollTop !== top && (element.scrollTop = top));
+      }
+    } else if (!restore.current && index >= 0 && index !== before.index) {
+      const top = index * ROW;
+      if (top < element.scrollTop) element.scrollTop = top;
+      else if (top + ROW > element.scrollTop + element.clientHeight) element.scrollTop = top + ROW - element.clientHeight;
+    }
+    drawn = { unread, index, scrollTop: element.scrollTop };
+  });
+  // The reader's own scrolling is where the list is drawn too.
   useEffect(() => {
-    const list = ref.current?.querySelector<HTMLElement>('[role="listbox"]');
-    if (index < 0 || !list) return;
-    const top = index * ROW;
-    if (top < list.scrollTop) list.scrollTop = top;
-    else if (top + ROW > list.scrollTop + list.clientHeight) list.scrollTop = top + ROW - list.clientHeight;
-  }, [index]);
+    const sidebar = ref.current;
+    const scrolled = ({ target }: Event) => {
+      if (target instanceof HTMLElement && target.getAttribute("role") === "listbox") drawn = { ...drawn, scrollTop: target.scrollTop };
+    };
+    sidebar?.addEventListener("scroll", scrolled, true);
+    return () => {
+      sidebar?.removeEventListener("scroll", scrolled, true);
+      drawn = { unread: false, index: -1, scrollTop: 0 };
+    };
+  }, []);
   // A tab shown again that the reader left here, or a new one, gives the selected row the keyboard back,
   // a frame later: by then the list has scrolled to the row and rendered it. Not once another tab shows.
   useEffect(() => {
@@ -99,7 +136,7 @@ export function Sidebar() {
           className={styles.filter}
           aria-label="Show only unread conversations"
           isSelected={unread}
-          onChange={showUnreadOnly}
+          onChange={filterUnread}
         >
           <svg viewBox="0 0 16 16" aria-hidden="true">
             <circle cx="8" cy="8" r="6.75" />
@@ -162,6 +199,19 @@ export function Sidebar() {
       )}
     </div>
   );
+}
+
+/** The list as last drawn: which list, its selected row's index, and its scroll. */
+let drawn = { unread: false, index: -1, scrollTop: 0 };
+
+/**
+ * Turns the unread filter on or off. Turned on, the unread list draws the selected row where it is drawn
+ * now: at the slot as far down the list as its top, the list scrolled by what is left of a row
+ * (`Sidebar`), or last when there are fewer unread conversations, so it does not move.
+ */
+export function filterUnread(unread: boolean): void {
+  const offset = drawn.index * ROW - drawn.scrollTop;
+  showUnreadOnly(unread, drawn.index >= 0 ? Math.max(0, Math.ceil(offset / ROW)) : null);
 }
 
 /** Focuses the selected conversation's row (else the conversation list), so ↑ and ↓ move from it. */

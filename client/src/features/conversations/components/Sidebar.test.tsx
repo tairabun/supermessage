@@ -238,6 +238,59 @@ it("lists only unread conversations and the one shown on the filter or ⌃⌘U, 
   expect(selected()).toContain("Jo");
 });
 
+/** The "Person n" a row of `many` names, less its initials (AK, Alex Kim's picture) and the time after it. */
+const personOf = (text: string | null | undefined) => text?.split(formatListTime(1000))[0]?.replace(/^AK/, "");
+
+it("keeps the selected row where it is drawn when the unread filter turns on or off, and a list shown again where it was left", async () => {
+  // Ten unread conversations, then thirty read ones; the reader is in the 30th, its top 200 px down the list.
+  const items = many.map((item) => ({ ...item, unread: item.id <= 10 }));
+  commands.listConversations.mockImplementation(listing(items));
+  render(<Providers><Sidebar /></Providers>);
+  await screen.findAllByRole("option");
+  act(() => selectConversation(30));
+  const list = screen.getByRole("listbox");
+  await waitFor(() => expect(list.scrollTop).toBe(30 * 58 - 600), { timeout: 1000 });
+  list.scrollTop = 29 * 58 - 200;
+  fireEvent.scroll(list);
+  const press = () => fireEvent.keyDown(document.body, { key: "u", code: "KeyU", metaKey: true, ctrlKey: true });
+  const order = () => screen.getAllByRole("option").map((option) => personOf(option.textContent));
+  const offset = () => order().indexOf(personOf(selected())) * 58 - list.scrollTop;
+
+  // Drawn in the unread list at the slot as far down as it was (the 5th), and scrolled by what is left of a row: still 200 px down.
+  press();
+  await waitFor(() => expect(order()).toHaveLength(11));
+  expect(order().slice(3, 6)).toEqual(["Person 4", "Person 30", "Person 5"]);
+  await waitFor(() => expect(list.scrollTop).toBe(4 * 58 - 200));
+  expect(offset()).toBe(200);
+  // ⌥↓ moves in the order drawn.
+  fireEvent.keyDown(document.body, { key: "ArrowDown", code: "ArrowDown", altKey: true });
+  expect(getSelection().conversation).toBe(5);
+  fireEvent.keyDown(document.body, { key: "ArrowUp", code: "ArrowUp", altKey: true });
+  expect(getSelection().conversation).toBe(4);
+  fireEvent.keyDown(document.body, { key: "ArrowDown", code: "ArrowDown", altKey: true });
+  // Person 30 is gone once Person 5 is selected; back on Person 30 by search, say, with the filter off.
+  act(() => selectConversation(30));
+  await waitFor(() => expect(order()).toContain("Person 30"));
+
+  // Every conversation again, with the same row selected as when that list was left: where it was left.
+  press();
+  await waitFor(() => expect(order().length).toBeGreaterThan(11));
+  await waitFor(() => expect(list.scrollTop).toBe(29 * 58 - 200));
+});
+
+it("draws the selected row last in an unread list too short to reach where it was", async () => {
+  const items = many.map((item) => ({ ...item, unread: item.id <= 2 }));
+  commands.listConversations.mockImplementation(listing(items));
+  render(<Providers><Sidebar /></Providers>);
+  await screen.findAllByRole("option");
+  act(() => selectConversation(8));
+  await waitFor(() => expect(selected()).toContain("Person 8"));
+  fireEvent.keyDown(document.body, { key: "u", code: "KeyU", metaKey: true, ctrlKey: true });
+  await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(3));
+  expect(screen.getAllByRole("option").map((option) => personOf(option.textContent))).toEqual(["Person 1", "Person 2", "Person 8"]);
+  expect(screen.getByRole("listbox").scrollTop).toBe(0);
+});
+
 it("says so when nothing is unread", async () => {
   commands.listConversations.mockImplementation(listing([summary(1, { title: "Alex Kim" })]));
   render(<Providers><Sidebar /></Providers>);

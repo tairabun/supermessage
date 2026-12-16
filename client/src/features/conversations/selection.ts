@@ -10,7 +10,7 @@ import {
   type MessageView_Serialize as MessageView,
   type RecipientSuggestion_Serialize as Recipient,
 } from "../../bindings";
-import { ASSISTANT, conversationQuery, sidebarQuery, timelineKey, timelineQuery, type Listed, type TimelinePage } from "./queries";
+import { ASSISTANT, conversationQuery, sidebarQuery, timelineKey, timelineQuery, type Listed, type Placed, type TimelinePage } from "./queries";
 
 /** Where a reader left a timeline: a message and the scroll offset past its top, or the bottom. */
 export type ScrollAnchor = { key: MessageId; delta: number } | "end";
@@ -34,7 +34,8 @@ export interface Place {
  * `compose` asks the composer. `assistant` shows the Assistant's chat in place of a conversation, until
  * one is shown or a New Message starts; `listed` is that chat as the conversation list rows it, `null`
  * while there is none to list. `unread` lists only unread conversations, and the one shown, for every
- * tab, until it is turned off.
+ * tab, until it is turned off; `slot` is where that list draws the row selected as it turned on, until
+ * another is selected, so the row stays where it was drawn.
  */
 export interface Selection {
   conversation: ConversationId | null;
@@ -51,9 +52,10 @@ export interface Selection {
   assistant: boolean;
   listed: Listed | null;
   unread: boolean;
+  slot: number | null;
 }
 
-let selection: Selection = { conversation: null, focus: null, opened: 0, tabs: [null], tab: 0, compose: false, thread: null, newMessage: false, to: [], adding: false, resume: null, assistant: false, listed: null, unread: false };
+let selection: Selection = { conversation: null, focus: null, opened: 0, tabs: [null], tab: 0, compose: false, thread: null, newMessage: false, to: [], adding: false, resume: null, assistant: false, listed: null, unread: false, slot: null };
 /** What was shown before a New Message, shown again when it is cancelled. */
 let beforeNewMessage: ConversationId | typeof ASSISTANT | null = null;
 const listeners = new Set<() => void>();
@@ -82,8 +84,11 @@ function update(next: Partial<Selection>): void {
     resume: same ? merged.resume : null,
     tabs: merged.tabs.with(merged.tab, assistant ? ASSISTANT : merged.conversation),
   };
-  // The unread list keeps the conversation shown: another shown, or one shown while the list was off, takes its place there.
-  if (selection.unread && (merged.conversation !== previous.conversation || !previous.unread)) void queryClient.invalidateQueries({ queryKey: sidebarQuery(true).queryKey });
+  if (!selection.unread || selectedRow(selection) !== selectedRow(previous)) selection.slot = null;
+  // The unread list keeps the conversation shown: another shown takes its place there. Turned on, it is
+  // read afresh, so a list kept from before, with another kept, is never shown.
+  if (selection.unread && !previous.unread) queryClient.removeQueries({ queryKey: sidebarQuery(true).queryKey });
+  else if (selection.unread && merged.conversation !== previous.conversation) void queryClient.invalidateQueries({ queryKey: sidebarQuery(true).queryKey });
   listeners.forEach((listener) => listener());
 }
 
@@ -149,8 +154,17 @@ export const selectedRow = ({ assistant, conversation }: Selection): Conversatio
 /** Shows what the list's row under `key` is of, as a click on it does. */
 export const selectRow = (key: ConversationId | typeof ASSISTANT): void => (key === ASSISTANT ? showAssistant() : selectConversation(key));
 
-/** Lists only unread conversations, and the one shown (`true`), or every conversation; Messages' View > Filter By > Unread. */
-export const showUnreadOnly = (unread: boolean): void => update({ unread });
+/**
+ * Lists only unread conversations, and the one shown (`true`), or every conversation; Messages' View >
+ * Filter By > Unread. Turning it on, the selected row is drawn at `slot` of the unread list.
+ */
+export const showUnreadOnly = (unread: boolean, slot: number | null = null): void => update({ unread, slot: unread ? slot : null });
+
+/** Where the list draws its selected row out of order: in the unread list, at the slot it turned on with. */
+export const placedRow = (selection: Selection): Placed | null => {
+  const key = selectedRow(selection);
+  return selection.unread && selection.slot !== null && key !== null ? { key, slot: selection.slot } : null;
+};
 
 /** Shows Add People over the selected conversation (`true`), or ends it. */
 export const showAddPeople = (adding: boolean): void => update({ adding });

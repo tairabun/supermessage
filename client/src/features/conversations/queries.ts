@@ -60,16 +60,34 @@ export interface Listed {
 /** A row of the conversation list: a conversation, or the Assistant's chat. */
 export type Row = ConversationSummary | { id: typeof ASSISTANT; title: string; last_message_at: number | null; preview: string };
 
+/** A row the list draws at `slot` (or last, when it has fewer rows) rather than where its order puts it. */
+export interface Placed {
+  key: Row["id"];
+  slot: number;
+}
+
 /**
  * The list's rows: the loaded conversations as the store orders them, pinned first, with the Assistant's
  * chat among the others where its latest message places it, as a conversation's does, and before them
  * until it has one. A chat older than every loaded conversation waits for the page it belongs to (`more`).
+ * The `placed` row is moved to its slot.
  */
-export function rows(conversations: ConversationSummary[], listed: Listed | null, more: boolean): Row[] {
+export function rows(conversations: ConversationSummary[], listed: Listed | null, more: boolean, placed: Placed | null = null): Row[] {
+  return place(withAssistant(conversations, listed, more), placed);
+}
+
+function withAssistant(conversations: ConversationSummary[], listed: Listed | null, more: boolean): Row[] {
   if (!listed) return conversations;
   const index = conversations.findIndex(({ pinned, last_message_at }) => !pinned && (last_message_at ?? 0) < (listed.at ?? Infinity));
   if (index < 0 && more) return conversations;
   return (conversations as Row[]).toSpliced(index < 0 ? conversations.length : index, 0, { id: ASSISTANT, title: "Assistant", last_message_at: listed.at, preview: listed.preview });
+}
+
+function place(list: Row[], placed: Placed | null): Row[] {
+  const index = placed ? list.findIndex(({ id }) => id === placed.key) : -1;
+  if (!placed || index < 0) return list;
+  const rest = list.toSpliced(index, 1);
+  return rest.toSpliced(Math.min(placed.slot, rest.length), 0, list[index]!);
 }
 
 export const conversationQuery = (id: ConversationId) =>

@@ -57,6 +57,7 @@ pub(crate) struct Inner {
     pub bus: Bus<SendingEvent>,
     /// Subscribed at construction, before any import worker starts, so `Ready` is never missed.
     store_events: Receiver<StoreEvent>,
+    local_reads: Receiver<(String, UnixMs)>,
     pause: Mutex<Pause>,
     /// Notified when a submission records its result.
     idle: Condvar,
@@ -96,6 +97,7 @@ impl Inner {
             outgoing,
             offered: Mutex::default(),
             store_events: store.events(),
+            local_reads: store.local_reads(),
             store,
             automation,
             bus: Bus::new(),
@@ -260,7 +262,11 @@ impl SendWorker<'_> {
         }
         match submit_next(inner, &now_ms)? {
             Some(attempted) => self.attempted = Some(attempted),
-            None => self.wait(self.observe_at.saturating_duration_since(Instant::now())),
+            // Recheck for sends between reads: each Messages action can take seconds.
+            None => match inner.local_reads.try_recv() {
+                Ok((guid, by)) => read_in_messages(inner, &guid, by),
+                Err(_) => self.wait(self.observe_at.saturating_duration_since(Instant::now())),
+            },
         }
         Ok(())
     }
@@ -277,6 +283,9 @@ impl SendWorker<'_> {
     fn wait(&self, timeout: Duration) {
         let mut select = Select::new();
         select.recv(&self.inner.store_events);
+        if self.ready {
+            select.recv(&self.inner.local_reads);
+        }
         select.recv(&self.inner.wake.1);
         select.recv(self.commands);
         let _ = select.ready_timeout(timeout);
@@ -438,10 +447,9 @@ fn attempt(inner: &Inner, row: &Row, clock: &dyn Fn() -> UnixMs) -> Result<Outco
 }
 
 /// Clears, in Messages, the unread marks of the conversation the message `guid` is in, as
-/// Messages does for a conversation the reader sends into there, while every message it marks
-/// unread there was sent no later than `by`, the moment the reader sent: one that is newer
-/// arrived after, and stays unread. Nothing is asked of Messages when it marks none. A failure
-/// is logged; the send stands either way.
+/// long as the newest unread message is no later than the local read or send. Check again
+/// here because more messages may have arrived while the worker was busy. A failure is
+/// logged; the local read or send stands either way.
 pub(crate) fn read_in_messages(inner: &Inner, guid: &str, by: UnixMs) {
     let newest = match inner.store.unread_in_messages(guid, by) {
         Ok(Some(newest)) => newest,

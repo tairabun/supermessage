@@ -214,7 +214,7 @@ fn the_unread_filter_lists_only_unread_conversations_and_the_one_kept() {
 
     let three = h.store.conversations(None, 1, unread(None)).unwrap().items[0].clone();
     assert!(three.unread);
-    h.store.mark_read(&three.key).unwrap();
+    h.store.mark_read(&three.key, NOW).unwrap();
     assert!(titles(&h, unread(None)).is_empty(), "read here");
     assert_eq!(titles(&h, unread(Some(three.id))), ["Three"]);
     assert_eq!(
@@ -247,7 +247,7 @@ fn unread_follows_chat_db_until_read_here() {
     h.set(3, "is_read", &0);
     h.sync(NOW);
     assert!(unread(&h));
-    h.store.mark_read(&key).unwrap();
+    h.store.mark_read(&key, NOW).unwrap();
     assert!(!unread(&h), "read here");
     assert_eq!(
         h.query::<i64>("SELECT count(*) FROM message WHERE unread = 1", []),
@@ -260,9 +260,33 @@ fn unread_follows_chat_db_until_read_here() {
     h.sync(NOW);
     assert!(unread(&h), "a newer message is unread again");
     h.relaunch();
-    h.store.mark_read(&key).unwrap();
+    h.store.mark_read(&key, NOW).unwrap();
     assert!(!unread(&h));
-    not_found(h.store.mark_read(&ConversationKey("dm:nobody".into())));
+    not_found(h.store.mark_read(&ConversationKey("dm:nobody".into()), NOW));
+}
+
+#[test]
+fn only_a_new_local_read_through_the_newest_unread_message_requests_sync() {
+    let h = Harness::new(1..=3);
+    let reads = h.store.local_reads();
+    let key = ConversationKey(DM.into());
+    h.sync(NOW);
+    h.store.mark_read(&key, NOW).unwrap();
+    h.exec("UPDATE message SET is_finished = 1");
+    h.sync(NOW);
+    let through = SENT_AT + 3000;
+    h.store.mark_read(&key, through - 1).unwrap();
+    assert!(h.store.conversation_by_key(&key).unwrap().unread);
+    assert!(
+        reads.is_empty(),
+        "no unread message, import, or stale timeline"
+    );
+
+    h.store.mark_read(&key, through).unwrap();
+    assert!(!h.store.conversation_by_key(&key).unwrap().unread);
+    h.store.mark_read(&key, through).unwrap();
+    h.sync(NOW);
+    assert_eq!(reads.try_iter().collect::<Vec<_>>(), [(guid(3), through)]);
 }
 
 #[test]
@@ -272,7 +296,7 @@ fn messages_unread_marks_are_found_only_up_to_a_time_whatever_is_read_here() {
     h.set(3, "is_read", &1);
     h.sync(NOW);
     let key = ConversationKey(DM.into());
-    h.store.mark_read(&key).unwrap();
+    h.store.mark_read(&key, NOW).unwrap();
     let unread = |by| h.store.unread_in_messages(&guid(3), by).unwrap();
     assert_eq!(
         unread(SENT_AT + 3000),

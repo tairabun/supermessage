@@ -156,6 +156,42 @@ fn three_identical_sends_are_observed_in_order() {
 }
 
 #[test]
+fn a_local_read_marks_messages_without_sending() {
+    let h = Harness::imported();
+    let worker = h.sending.start();
+    h.unread(1);
+    h.store.mark_read(&dm(), SENT_AT + 1000).unwrap();
+    wait_until(|| h.automation.read() == [guid(1)]);
+    assert!(!h.store.conversation_by_key(&dm()).unwrap().unread);
+
+    fixture::message(&h.chat, 2, &guid(2));
+    h.unread(2);
+    assert!(h.store.conversation_by_key(&dm()).unwrap().unread);
+    h.store.mark_read(&dm(), SENT_AT + 2000).unwrap();
+    wait_until(|| h.automation.read().len() >= 2);
+    worker.stop();
+    assert_eq!(h.automation.read(), [guid(1), guid(2)]);
+    assert!(h.automation.sent().is_empty());
+    assert_eq!(h.count(), 0);
+}
+
+#[test]
+fn a_pending_read_does_not_clear_a_newer_unread_message() {
+    let h = Harness::imported();
+    h.unread(1);
+    h.store.mark_read(&dm(), SENT_AT + 1000).unwrap();
+    fixture::message(&h.chat, 2, &guid(2));
+    h.unread(2);
+
+    // The worker sees both reads in order. Only the second may act on the newer message.
+    h.store.mark_read(&dm(), SENT_AT + 2000).unwrap();
+    let worker = h.sending.start();
+    wait_until(|| !h.automation.read().is_empty());
+    worker.stop();
+    assert_eq!(h.automation.read(), [guid(2)]);
+}
+
+#[test]
 fn an_observed_send_marks_its_conversation_read_in_messages_unless_a_newer_message_is_unread() {
     let h = Harness::imported();
     h.sending.send(&id("a"), &dm(), "hi").unwrap();

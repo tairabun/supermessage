@@ -224,19 +224,24 @@ function ConversationTimeline({
     if (gone) closeThread();
   }, [gone]);
 
-  // Reading a conversation while the window is active marks it read here, as Messages does.
+  // Messages may send a receipt. Count only the latest message in view, not overscan,
+  // an older page, or the timeline behind a thread.
+  const virtualItems = virtualizer.getVirtualItems();
+  const { startIndex, endIndex } = virtualizer.range ?? { startIndex: -1, endIndex: -1 };
+  const newest = messages.length - 1;
+  const inView = !hasNextPage && startIndex <= newest && newest <= endIndex;
+  const through = thread === undefined && !covered && inView ? messages.at(-1)?.sent_at : undefined;
   const unread = summary?.unread === true ? summary.key : null;
   useEffect(() => {
-    if (unread === null) return;
-    const read = () => document.hasFocus() && void commands.markConversationRead(unread);
+    if (unread === null || through === undefined) return;
+    const read = () => document.hasFocus() && void commands.markConversationRead(unread, through);
     read();
     window.addEventListener("focus", read);
     return () => window.removeEventListener("focus", read);
-  }, [unread]);
+  }, [unread, through]);
 
   // One page at a time, since starting a fetch would cancel one in flight on the same query; a
   // failed load stops paging until the reader retries.
-  const { startIndex, endIndex } = virtualizer.range ?? { startIndex: -1, endIndex: -1 };
   useEffect(() => {
     if (isFetching || isError) return;
     if (startIndex === 0 && hasPreviousPage) void fetchPreviousPage();
@@ -434,7 +439,7 @@ function ConversationTimeline({
       onClick={thread === undefined ? undefined : onClick}
     >
       <div className={styles.list} role="list" aria-label={summary ? `Messages with ${summary.title}` : "Messages"} style={{ height: virtualizer.getTotalSize() }}>
-        {virtualizer.getVirtualItems().map(({ index, key, start: top }) => {
+        {virtualItems.map(({ index, key, start: top }) => {
           const message = rows[index]!;
           // A message on its way is a row after the newest; nothing selects it or acts on it, as with a group event.
           const send = sends[index - messages.length];

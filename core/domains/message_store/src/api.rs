@@ -677,9 +677,24 @@ impl MessageStore {
         self.set_local(key, store::unpin)
     }
 
-    /// Marks the conversation read here through its latest message; `chat.db` is never written.
-    pub fn mark_read(&self, key: &ConversationKey) -> Result<(), StoreError> {
-        self.set_local(key, store::mark_read)
+    /// Clears a local unread dot only through the latest message the timeline showed.
+    pub fn mark_read(&self, key: &ConversationKey, through: UnixMs) -> Result<(), StoreError> {
+        let key = key.clone();
+        let (id, read) = self.0.db.write(move |tx| {
+            let id = store::conversation_id(tx, &key)?.ok_or(StoreError::NotFound)?;
+            let read = store::mark_read(tx, id, through)?;
+            Ok::<_, StoreError>((id, read))
+        })?;
+        if let Some(read) = read {
+            self.0.changed(vec![id]);
+            self.0.local_reads.emit(read);
+        }
+        Ok(())
+    }
+
+    /// The newest unread message's GUID and time for each committed local read, for sending.
+    pub fn local_reads(&self) -> crossbeam_channel::Receiver<(String, UnixMs)> {
+        self.0.local_reads.subscribe()
     }
 
     /// Writes local state keyed by the conversation's key, then emits `Changed` for it.

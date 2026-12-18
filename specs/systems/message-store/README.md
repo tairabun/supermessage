@@ -298,7 +298,7 @@ pub fn unread_in_messages(&self, guid: &str, by: UnixMs) -> Result<Option<String
 
 - `send_target`: the conversation's iMessage chat if it has one, else its chat with the latest `last_message_at`; recipients are that chat's member addresses, sorted; `generation` is the current generation id, so sending can refuse an operation queued against an earlier one. `NotFound` for an unknown key.
 - `sent_messages`: visible messages (not events) from the user in that conversation with `from <= sent_at <= to` (`0 <= to − from <=` 10 minutes, else `InvalidArgument`), oldest first, all of them, with an empty `body` for an attachment-only message and each attachment's name (empty when it has none) in `attachments`, by part. `NotFound` for an unknown key. Used by sending to observe its sends.
-- `unread_in_messages`: the GUID of the newest visible message `chat.db` marks unread (`message.unread`, mirrored as below) in the conversation the current generation's message `guid` is in, while its `sent_at` is no later than `by`; `None` when none is unread there or the newest is newer. Marks read here (`conversation_read`) are not consulted: these are Messages' own. One read, starting from the few unread messages (`message_unread`). `NotFound` when the current generation has no message `guid`. Sending calls it after a send to mark the conversation read in Messages ([sending](../sending/README.md#rust-api)). Test: `messages_unread_marks_are_found_only_up_to_a_time_whatever_is_read_here`.
+- `unread_in_messages`: the GUID of the newest visible message `chat.db` marks unread (`message.unread`, mirrored as below) in the conversation the current generation's message `guid` is in, while its `sent_at` is no later than `by`; `None` when none is unread there or the newest is newer. Marks read here (`conversation_read`) are not consulted: these are Messages' own. One read, starting from the few unread messages (`message_unread`). `NotFound` when the current generation has no message `guid`. Sending calls it after a send or a local read to mark the conversation read in Messages ([sending](../sending/README.md#rust-api)). Test: `messages_unread_marks_are_found_only_up_to_a_time_whatever_is_read_here`.
 
 ```rust
 pub fn coverage(&self) -> Result<Coverage, StoreError>;
@@ -314,10 +314,11 @@ pub fn unpin(&self, key: &ConversationKey) -> Result<(), StoreError>;
 Idempotent; `pin` keeps the original `pinned_at` when already pinned. Emits `Changed` with the conversation's id. `NotFound` when the key is not in the current generation.
 
 ```rust
-pub fn mark_read(&self, key: &ConversationKey) -> Result<(), StoreError>;
+pub fn mark_read(&self, key: &ConversationKey, through: UnixMs) -> Result<(), StoreError>;
+pub fn local_reads(&self) -> crossbeam_channel::Receiver<(String, UnixMs)>;
 ```
 
-Records in `conversation_read` that the conversation was read here through its `last_message_at`, never moving an earlier mark back, and emits `Changed` with its id; a summary is `unread` only for an unread message sent after that mark, so a newer one makes it unread again. `chat.db`'s own marks are never written, so Messages keeps showing what it last saw. `NotFound` when the key is not in the current generation. Test: `unread_follows_chat_db_until_read_here`.
+`mark_read` checks the newest visible message marked unread by Messages and advances `conversation_read` in one transaction. Nothing changes if there is none, it was already read here, or it is newer than `through` (the latest message shown). Otherwise it records `through` capped at `last_message_at`, emits `Changed` with the conversation id after commit and publishes that unread message's GUID and `sent_at` to `local_reads` for [sending](../sending/README.md#rust-api). A later unread message makes the summary unread again. `NotFound` when the key is not in the current generation. Tests: `unread_follows_chat_db_until_read_here`, `only_a_new_local_read_through_the_newest_unread_message_requests_sync`.
 
 ```rust
 pub fn attachment_file(&self, id: AttachmentId) -> Result<AttachmentFile, StoreError>;
@@ -341,6 +342,7 @@ pub fn events(&self) -> crossbeam_channel::Receiver<StoreEvent>;
 
 | Event | Tauri name | Emitted when |
 | --- | --- | --- |
+| `local_reads()` | None (Rust only) | Once per committed local read; no replay on launch or import, no GUID in bridge events or logs |
 | `StoreEvent::Ready` | `message-store-ready` | Step 2 of the schedule completes, once per launch and again after each wipe. Rust subscribers (sending) subscribe before `start`; the webview can attach after it fires, so no UI depends on it: queries fetch after `eventsReady()`, and `message-store-changed` and `message-store-reset` keep them current |
 | `StoreEvent::Changed { conversations }` | `message-store-changed` | After each commit that touched those conversations |
 | `StoreEvent::CoverageChanged` | `message-store-coverage-changed` | Counts or progress changed; at most once per second |

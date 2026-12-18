@@ -1,6 +1,6 @@
 use serde::Serialize;
 use sm_conversations::{ConversationsError, ThumbSize, Thumbnail};
-use sm_ids::{AttachmentId, ConversationId, ConversationKey, LinkId, MessageId};
+use sm_ids::{AttachmentId, ConversationId, ConversationKey, LinkId, MessageId, UnixMs};
 use sm_infra::InfraError;
 use sm_message_store::{
     ContextView, ConversationSummary, MessageView, Shared, SidebarCursor, SidebarFilter,
@@ -120,8 +120,9 @@ pub async fn unpin_conversation(
 pub async fn mark_conversation_read(
     app: State<'_, App>,
     key: ConversationKey,
+    through: UnixMs,
 ) -> Result<(), CommandError> {
-    Ok(app.message_store.mark_read(&key)?)
+    Ok(app.message_store.mark_read(&key, through)?)
 }
 
 #[tauri::command]

@@ -22,6 +22,7 @@ const { commands, callbacks, save, closeWindow } = vi.hoisted(() => ({
     restoreRecoveryCopy: vi.fn(),
     listConversations: vi.fn(async () => ({ items: [] as ConversationSummary[], next: null })),
     getConversation: vi.fn(),
+    getContactDetails: vi.fn(async () => null),
     listSavedSearches: async () => [],
     loadTimeline: vi.fn(async () => ({ messages: [] as ReturnType<typeof message>[], next: null })),
     loadTimelineNewer: async () => ({ messages: [], next: null }),
@@ -389,6 +390,65 @@ it("shows the selected conversation's photos on ⌘P and links on ⌘L, selected
   fire("messageStoreReset");
 });
 
+it("shows all group members from the header or ⌥⌘I, with each person's details and Add", async () => {
+  const group = summary(1, {
+    title: "Trip",
+    is_group: true,
+    members: [
+      { participant: 1, name: "Alex Kim", address: "+15555550101" },
+      { participant: 2, name: "Sam Lee", address: "sam@example.com" },
+      { participant: 3, name: null, address: "+15555550103" },
+      { participant: 4, name: null, address: "four@example.com" },
+    ],
+  });
+  const direct = summary(2, { title: "Alex Kim" });
+  commands.listConversations.mockResolvedValueOnce({ items: [group, direct], next: null });
+  commands.getConversation.mockImplementation(async (id: number) => (id === 1 ? group : direct));
+  const shortcut = { key: "Dead", code: "KeyI", metaKey: true, altKey: true };
+  const info = () => screen.queryByRole("complementary", { name: "Group Info" });
+  renderShell();
+  const trigger = await screen.findByRole("button", { name: "Show Group Info" });
+  expect(trigger.closest("h1")?.title).toContain("⌥⌘I");
+  fireEvent.click(trigger);
+  expect(trigger.getAttribute("aria-expanded")).toBe("true");
+  const members = within(info()!).getByRole("list", { name: "Group members" });
+  expect(within(members).getAllByRole("button").map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual([
+    "Alex Kim, +1 (555) 555-0101", "Sam Lee, sam@example.com", "+1 (555) 555-0103", "four@example.com", "Add",
+  ]);
+  fireEvent.click(within(members).getByRole("button", { name: /Sam Lee/ }));
+  const details = await screen.findByRole("dialog", { name: "Contact details" });
+  expect(within(details).getAllByRole("article").map((card) => card.getAttribute("aria-label"))).toEqual(["Sam Lee"]);
+  fireEvent.click(within(details).getByRole("button", { name: "Done" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  fireEvent.click(within(members).getByRole("button", { name: "Add" }));
+  const add = await screen.findByRole("dialog", { name: "Add People" });
+  fireEvent.keyDown(document.activeElement!, shortcut);
+  fireEvent.click(within(add).getByRole("button", { name: "Cancel" }));
+  await waitFor(() => expect(info()).not.toBeNull());
+  fireEvent.click(within(info()!).getByRole("button", { name: "Close Group Info" }));
+  expect(info()).toBeNull();
+
+  const composer = within(screen.getByRole("region", { name: "Composer" })).getByRole("textbox");
+  composer.focus();
+  fireEvent.keyDown(composer, shortcut);
+  const close = within(info()!).getByRole("button", { name: "Close Group Info" });
+  expect(document.activeElement).toBe(close);
+  fireEvent.keyDown(close, { ...shortcut, repeat: true });
+  expect(info()).not.toBeNull();
+  fireEvent.keyDown(close, { key: "Escape" });
+  expect(info()).toBeNull();
+  expect(document.activeElement).toBe(composer);
+  fireEvent.keyDown(composer, shortcut);
+  expect(info()).not.toBeNull();
+  act(() => selectConversation(2));
+  await screen.findByRole("heading", { name: "Alex Kim" });
+  expect(screen.queryByRole("button", { name: "Show Group Info" })).toBeNull();
+  fireEvent.keyDown(document.body, shortcut);
+  expect(info()).toBeNull();
+  commands.getConversation.mockReset();
+  fire("messageStoreReset");
+});
+
 it("adds people on ⇧⌘A with the keyboard already in a To: field: Add People over a group, a New Message to the person of a conversation of two", async () => {
   const group = summary(1, { title: "Trip", is_group: true });
   const alex = summary(2, { title: "Alex Kim" });
@@ -422,7 +482,7 @@ it("lists every command on ⌘K and runs the chosen one", async () => {
   await screen.findByRole("main");
   fireEvent.keyDown(document.body, { key: "k", code: "KeyK", metaKey: true });
   const settings = await screen.findByRole("option", { name: /Settings…/ });
-  expect(screen.getAllByRole("option")).toHaveLength(31); // five shell, twenty-one conversations, four search commands, and the assistant's one; never the emoji shortcuts
+  expect(screen.getAllByRole("option")).toHaveLength(32); // five shell, twenty-two conversations, four search commands, and the assistant's one; never the emoji shortcuts
   fireEvent.click(settings);
   expect(await screen.findByRole("dialog", { name: "Settings" })).toBeTruthy();
 });
@@ -965,10 +1025,11 @@ it("previews diagnostics and saves them where the user chooses", async () => {
 
 it("puts every command in the menu bar and runs the one chosen there", async () => {
   renderShell();
-  await waitFor(() => expect(commands.setMenu.mock.lastCall![0]).toHaveLength(41));
+  await waitFor(() => expect(commands.setMenu.mock.lastCall![0]).toHaveLength(42));
   const items = commands.setMenu.mock.lastCall![0];
   expect(items).toContainEqual({ id: "search.open", title: "Search Messages (/)" });
   expect(items).toContainEqual({ id: "conversations.unread_filter", title: "Filter by Unread (⌃⌘U)" });
+  expect(items).toContainEqual({ id: "conversations.group_info", title: "Show Group Info (⌥⌘I)" });
   expect(items).toContainEqual({ id: "shell.settings", title: "Settings… (⌘,)" });
   fire("menuCommandSelected", "shell.commands");
   expect(await screen.findByRole("dialog", { name: "Commands" })).toBeTruthy();

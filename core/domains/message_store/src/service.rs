@@ -54,6 +54,8 @@ pub(crate) struct Inner {
     pub search: Search,
     pub contacts: Contacts,
     pub bus: Bus<StoreEvent>,
+    /// Keep message GUIDs out of the events logged and forwarded to the webview.
+    pub local_reads: Bus<(String, UnixMs)>,
     /// Contacts by normalized address (`None` when unmatched), filled as addresses appear and
     /// replaced by [`refresh_names`].
     names: Mutex<HashMap<String, Option<Contact>>>,
@@ -77,6 +79,7 @@ impl Inner {
             search,
             contacts,
             bus: Bus::new(),
+            local_reads: Bus::new(),
             names: Mutex::default(),
             coverage: Mutex::default(),
             wake: bounded(1),

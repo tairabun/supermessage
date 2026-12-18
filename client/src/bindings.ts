@@ -33,7 +33,7 @@ export const commands = {
 	messageContext: (message: MessageId, before: number, after: number, options?: InvokeOptions) => __TAURI_INVOKE<ContextView_Serialize>("message_context", { message, before, after }, options),
 	pinConversation: (key: ConversationKey, options?: InvokeOptions) => __TAURI_INVOKE<null>("pin_conversation", { key }, options),
 	unpinConversation: (key: ConversationKey, options?: InvokeOptions) => __TAURI_INVOKE<null>("unpin_conversation", { key }, options),
-	markConversationRead: (key: ConversationKey, options?: InvokeOptions) => __TAURI_INVOKE<null>("mark_conversation_read", { key }, options),
+	markConversationRead: (key: ConversationKey, through: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("mark_conversation_read", { key, through }, options),
 	getThumbnail: (attachment: AttachmentId, size: ThumbSize, options?: InvokeOptions) => __TAURI_INVOKE<Thumbnail>("get_thumbnail", { attachment, size }, options),
 	readAudioMessage: (attachment: AttachmentId, options?: InvokeOptions) => __TAURI_INVOKE<number[]>("read_audio_message", { attachment }, options),
 	/**

@@ -186,7 +186,42 @@ it("marks an unread conversation read once the window is active", async () => {
 
   focused.mockReturnValue(true);
   act(() => void window.dispatchEvent(new Event("focus")));
-  expect(commands.markConversationRead).toHaveBeenCalledWith("dm:4");
+  expect(commands.markConversationRead).toHaveBeenCalledWith("dm:4", message(1).sent_at);
+  focused.mockRestore();
+});
+
+it("does not mark a conversation read from a thread or the timeline behind it", async () => {
+  const focused = vi.spyOn(document, "hasFocus").mockReturnValue(false);
+  commands.getConversation.mockResolvedValue(summary(1, { unread: true }));
+  commands.loadTimeline.mockResolvedValue({ messages: [message(2), message(1)], next: null });
+  commands.loadThread.mockResolvedValue([message(1)]);
+  renderTimeline();
+  act(() => selectConversation(1));
+  await waitFor(() => expect(texts()).toEqual(["message 1", "message 2"]));
+  act(() => openThread(message(1)));
+  await waitFor(() => expect(screen.getAllByRole("list", { hidden: true })).toHaveLength(2));
+  focused.mockReturnValue(true);
+  act(() => void window.dispatchEvent(new Event("focus")));
+  expect(commands.markConversationRead).not.toHaveBeenCalled();
+  act(() => closeThread());
+  await waitFor(() => expect(commands.markConversationRead).toHaveBeenCalledWith("dm:1", message(2).sent_at));
+  focused.mockRestore();
+});
+
+it("waits for the newest page before marking a conversation read from history", async () => {
+  const focused = vi.spyOn(document, "hasFocus").mockReturnValue(true);
+  const conversation = summary(5, { unread: true });
+  commands.getConversation.mockResolvedValue(conversation);
+  commands.messageContext.mockResolvedValue({ conversation, messages: [message(20)], focus: 20 });
+  commands.loadTimeline.mockResolvedValue({ messages: [], next: null });
+  let finish!: (value: unknown) => void;
+  commands.loadTimelineNewer.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+  renderTimeline();
+  act(() => openAtMessage(5, 20));
+  await waitFor(() => expect(commands.loadTimelineNewer).toHaveBeenCalled());
+  expect(commands.markConversationRead).not.toHaveBeenCalled();
+  await act(async () => finish({ messages: [message(21)], next: null }));
+  await waitFor(() => expect(commands.markConversationRead).toHaveBeenCalledWith("dm:5", message(21).sent_at));
   focused.mockRestore();
 });
 

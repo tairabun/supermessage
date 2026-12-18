@@ -1650,16 +1650,26 @@ pub fn unpin(tx: &Transaction, key: &ConversationKey) -> Result<()> {
     Ok(())
 }
 
-/// Marks the conversation read through its latest message; never moves the mark back.
-pub fn mark_read(tx: &Transaction, key: &ConversationKey) -> Result<()> {
-    tx.execute(
-        "INSERT INTO conversation_read SELECT key, last_message_at FROM conversation
-         WHERE generation_id = (SELECT id FROM source_generation) AND key = ?1
-           AND last_message_at IS NOT NULL
-         ON CONFLICT DO UPDATE SET read_at = max(read_at, excluded.read_at)",
-        [&key.0],
+/// Returns the newest message newly read here. A stale timeline must not clear a newer arrival;
+/// repeated focus events must not request the same mark while Messages still shows it unread.
+pub fn mark_read(
+    tx: &Transaction,
+    id: ConversationId,
+    through: UnixMs,
+) -> Result<Option<(String, UnixMs)>> {
+    let Some((guid, at)) = newest_unread(tx, id)? else {
+        return Ok(None);
+    };
+    if at > through {
+        return Ok(None);
+    }
+    let changed = tx.execute(
+        "INSERT INTO conversation_read SELECT key, min(last_message_at, ?2) FROM conversation
+         WHERE id = ?1 AND last_message_at IS NOT NULL
+         ON CONFLICT DO UPDATE SET read_at = excluded.read_at WHERE read_at < ?3",
+        params![id.0, through, at],
     )?;
-    Ok(())
+    Ok((changed != 0).then_some((guid, at)))
 }
 
 pub fn attachment_file(tx: &Transaction, id: AttachmentId) -> Result<Option<AttachmentFile>> {

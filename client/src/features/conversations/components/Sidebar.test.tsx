@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { Providers, queryClient } from "../../../app/providers";
-import { dispatchKeydown } from "../../shell/registry";
+import { dispatchKeydown, setKeyboardOverrides } from "../../shell/registry";
 import { registerConversationCommands } from "../commands";
 import { formatListTime } from "../format";
 import { getSelection, selectConversation, showUnreadOnly } from "../selection";
@@ -193,6 +193,25 @@ function listing(items: ReturnType<typeof summary>[]) {
     next: null,
   });
 }
+
+it("shows the effective unread filter shortcut on hover", async () => {
+  commands.listConversations.mockResolvedValue({ items: [], next: null });
+  render(<Providers><Sidebar /></Providers>);
+  const filter = screen.getByRole("button", { name: "Show only unread conversations" });
+  expect(screen.queryByRole("tooltip")).toBeNull();
+  fireEvent.pointerMove(document.body, { pointerType: "mouse" });
+  fireEvent.pointerEnter(filter, { pointerType: "mouse" });
+  expect((await screen.findByRole("tooltip")).textContent).toBe("Show only unread conversations (⌃⌘U)");
+  try {
+    act(() => setKeyboardOverrides({ "conversations.unread_filter": "mod+shift+u" }));
+    act(() => showUnreadOnly(true));
+    expect(screen.getByRole("tooltip").textContent).toBe("Show all conversations (⇧⌘U)");
+    fireEvent.pointerLeave(filter, { pointerType: "mouse" });
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  } finally {
+    act(() => setKeyboardOverrides({}));
+  }
+});
 
 it("lists only unread conversations and the one shown on the filter or ⌃⌘U, as Messages' Unread filter, until it is turned off", async () => {
   let items = [summary(3, { title: "Book club", pinned: true }), summary(1, { title: "Alex Kim", unread: true }), summary(2, { title: "Sam" }), summary(4, { title: "Jo", unread: true })];

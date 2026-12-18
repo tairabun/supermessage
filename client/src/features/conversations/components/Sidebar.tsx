@@ -1,6 +1,6 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { type KeyboardEvent, useEffect, useLayoutEffect, useRef } from "react";
-import { Button, Collection, ListBox, ListBoxItem, ListBoxLoadMoreItem, ListLayout, ToggleButton, Virtualizer } from "react-aria-components";
+import { Button, Collection, ListBox, ListBoxItem, ListBoxLoadMoreItem, ListLayout, ToggleButton, Tooltip, TooltipTrigger, Virtualizer } from "react-aria-components";
 import { Button as TextButton } from "../../../ui";
 import { formatShortcut, runCommand, useCommand } from "../../shell";
 import { formatAddresses, formatListTime } from "../format";
@@ -29,6 +29,7 @@ export function Sidebar() {
   const list = rows(conversations, listedAssistant(selection), hasNextPage, placedRow(selection));
   const row = selectedRow(selection);
   const search = useCommand("search.open");
+  const filter = useCommand("conversations.unread_filter");
   const first = conversations[0]?.id;
 
   // Use the real initial state, not a preview-only selection. Check the current store so a selection
@@ -132,17 +133,23 @@ export function Sidebar() {
           {search.shortcut && <kbd className={styles.shortcut} aria-hidden="true">{formatShortcut(search.shortcut)}</kbd>}
         </Button>
         {/* Messages' filter glyph: three lines, each shorter, filled while it filters. */}
-        <ToggleButton
-          className={styles.filter}
-          aria-label="Show only unread conversations"
-          isSelected={unread}
-          onChange={filterUnread}
-        >
-          <svg viewBox="0 0 16 16" aria-hidden="true">
-            <circle cx="8" cy="8" r="6.75" />
-            <path d="M4.75 6h6.5M6 8.25h4M7.25 10.5h1.5" />
-          </svg>
-        </ToggleButton>
+        <TooltipTrigger delay={300} closeDelay={0}>
+          <ToggleButton
+            className={styles.filter}
+            aria-label="Show only unread conversations"
+            isSelected={unread}
+            onChange={filterUnread}
+          >
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <circle cx="8" cy="8" r="6.75" />
+              <path d="M4.75 6h6.5M6 8.25h4M7.25 10.5h1.5" />
+            </svg>
+          </ToggleButton>
+          <Tooltip className={styles.filterTip} placement="bottom end">
+            {unread ? "Show all conversations" : "Show only unread conversations"}
+            {filter.shortcut && ` (${formatShortcut(filter.shortcut)})`}
+          </Tooltip>
+        </TooltipTrigger>
       </div>
       {conversations.some(({ pinned }) => pinned) && (
         <div className={styles.pins} role="group" aria-label="Pinned conversations">

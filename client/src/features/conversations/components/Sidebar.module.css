@@ -26,6 +26,11 @@
   outline: none;
   &[data-focus-visible] { box-shadow: 0 0 0 2px var(--color-focus-ring); }
 }
+.filterTip {
+  padding: var(--space-1) var(--space-2); border-radius: var(--radius-small);
+  background: var(--color-raised); color: var(--color-text); box-shadow: var(--shadow-overlay);
+  font-size: 12px; pointer-events: none;
+}
 /* The unread filter: secondary while off, the accent and filled while it filters. */
 .filter {
   flex: none; display: grid; place-items: center; width: 28px; height: 28px; padding: 0;

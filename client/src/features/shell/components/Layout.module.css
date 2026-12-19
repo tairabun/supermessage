@@ -28,6 +28,9 @@
 /* A definite height, so the timeline row scrolls instead of growing with its messages, and a column no
    wider than the window, whatever one line in it would take: a reply's quote, a long word being typed. */
 .conversation {
+  /* Group Info occupies a second column, or overlays the right edge in a narrow pane. */
+  container-type: inline-size;
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;

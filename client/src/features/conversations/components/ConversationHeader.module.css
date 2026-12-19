@@ -12,6 +12,15 @@
   grid-column: 2; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; max-width: 100%;
   margin: 0; pointer-events: none;
 }
+.group {
+  grid-column: 2; min-width: 0; margin: 0; font: inherit;
+}
+.trigger {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; max-width: 100%; margin: auto;
+  border: 0; border-radius: 8px; padding: 2px 8px; background: none; color: inherit; font: inherit; outline: none;
+  &[data-hovered], &[aria-expanded="true"] { background: var(--color-field); }
+  &[data-focus-visible] { box-shadow: 0 0 0 2px var(--color-focus-ring); }
+}
 .title { margin: 0; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11px; font-weight: 600; }
 h1.identity .title { font-size: 13px; }
 .actions { grid-column: 3; justify-self: end; display: flex; gap: 4px; }

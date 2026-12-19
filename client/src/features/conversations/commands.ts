@@ -204,10 +204,22 @@ export function registerConversationCommands(): () => void {
   return () => unregister.forEach((unregisterCommand) => unregisterCommand());
 }
 
-/** Registers `conversations.photos` (⌘P) and `conversations.links` (⌘L), which `show` the selected conversation's shared items; returns their unregister. */
-export function registerSharedCommands(show: (kind: Shared) => void): () => void {
+/** Commands owned by the conversation header; none opens over a dialog. */
+export function registerHeaderCommands(show: (kind: Shared) => void, toggleInfo: (id: ConversationId) => void): () => void {
   const enabled = () => selected() !== null && uncovered();
   const unregister = [
+    registerCommand({
+      id: "conversations.group_info",
+      title: "Show Group Info",
+      scope: "global",
+      defaultShortcut: "mod+alt+i",
+      once: true,
+      enabled: () => {
+        const id = selected();
+        return id !== null && uncovered() && !!queryClient.getQueryData(conversationQuery(id).queryKey)?.is_group;
+      },
+      run: () => toggleInfo(selected()!),
+    }),
     registerCommand({ id: "conversations.photos", title: "Show Photos", scope: "global", defaultShortcut: "mod+p", enabled, run: () => show("Photos") }),
     registerCommand({ id: "conversations.links", title: "Show Links", scope: "global", defaultShortcut: "mod+l", enabled, run: () => show("Links") }),
   ];

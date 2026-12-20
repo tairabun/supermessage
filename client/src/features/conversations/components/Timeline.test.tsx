@@ -370,6 +370,55 @@ it("stays at the newest messages, its sends in place and no button back to them,
   expect(document.querySelector("[data-send]")).toBeNull();
 });
 
+it("shows sent and received documents as file cards, never Quick Look images, and opens the original", async () => {
+  const name = "a.very.long.report.with.several.dots.in.the.filename.PDF";
+  const pdf = { ...attachment(7, "Available", name), mime_type: "application/pdf", total_bytes: 5_000_000 };
+  const archive = { ...attachment(8, "Available", "project.zip"), total_bytes: 1500 };
+  const unnamed = { ...attachment(9, "Available", "Scan"), uti: "com.adobe.pdf" };
+  commands.getConversation.mockResolvedValue(summary(1));
+  commands.loadTimeline.mockResolvedValue({
+    messages: [
+      message(1, { body: null, from_me: true, sender: null, attachments: [pdf] }),
+      message(2, { body: null, attachments: [archive, unnamed] }),
+    ],
+    next: null,
+  });
+  commands.getThumbnail.mockResolvedValue({ Ready: { path: "/thumbnails/page-one.png" } });
+  renderTimeline();
+  act(() => selectConversation(1));
+
+  const card = await screen.findByRole("button", { name: `${name}, PDF Document · 5 MB` });
+  expect(card.querySelector("strong")?.textContent).toBe(name);
+  expect(within(card).getByText("PDF Document · 5 MB")).toBeTruthy();
+  expect(card.querySelector("img")).toBeNull();
+  const zip = screen.getByRole("button", { name: "project.zip, ZIP File · 1.5 KB" });
+  expect(screen.getByRole("button", { name: "Scan, PDF Document" })).toBeTruthy();
+  expect(commands.getThumbnail).not.toHaveBeenCalled();
+
+  fireEvent.click(card);
+  expect(commands.openAttachment).toHaveBeenCalledWith(7);
+  zip.focus();
+  fireEvent.keyDown(zip, { key: " ", code: "Space" });
+  expect(commands.openAttachment).toHaveBeenCalledWith(8);
+});
+
+it("keeps media previews when only the MIME type, UTI or filename identifies the attachment", async () => {
+  const attachments = [
+    { ...attachment(7, "Available", "Photo"), uti: "public.heic" },
+    { ...attachment(8, "Available", "Movie"), mime_type: "video/quicktime" },
+    attachment(9, "Available", "song.M4A"),
+  ];
+  commands.getConversation.mockResolvedValue(summary(1));
+  commands.loadTimeline.mockResolvedValue({ messages: [message(1, { body: null, attachments })], next: null });
+  commands.getThumbnail.mockResolvedValue({ Ready: { path: "/thumbnails/media.png" } });
+  renderTimeline();
+  act(() => selectConversation(1));
+  for (const name of ["Photo", "Movie", "song.M4A"]) {
+    const tile = await screen.findByRole("button", { name });
+    expect(tile.querySelector("img")).toBeTruthy();
+  }
+});
+
 it("shows unavailable attachments as labeled placeholders and thumbnails through convertFileSrc", async () => {
   commands.getConversation.mockResolvedValue(summary(1));
   commands.loadTimeline.mockResolvedValue({

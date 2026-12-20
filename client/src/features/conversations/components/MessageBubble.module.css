@@ -228,7 +228,7 @@
 /* The tail of a run's last bubble or link card (the last thing in the message before its tapbacks):
    a rounded wedge in the bubble's color, cut to a curve where it leaves the bubble, so it is the
    same over whatever is behind it. */
-[data-tail] .content > :is(.bubble, .link):nth-last-child(1 of :not(ul))::before {
+[data-tail] .content > :is(.bubble, .link, [data-file]):nth-last-child(1 of :not(ul))::before {
   content: "";
   position: absolute;
   z-index: -1;
@@ -241,7 +241,7 @@
   clip-path: path("M6 0H20V17H0V16.5A9 9 0 0 0 6 8Z");
 }
 
-[data-from-me][data-tail] .content > :is(.bubble, .link):nth-last-child(1 of :not(ul))::before {
+[data-from-me][data-tail] .content > :is(.bubble, .link, [data-file]):nth-last-child(1 of :not(ul))::before {
   left: auto;
   right: -6px;
   border-bottom-right-radius: 0;

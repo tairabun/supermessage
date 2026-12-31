@@ -224,7 +224,7 @@ pub async fn delete_saved_search(app: State<'_, App>, id: i64) -> Result<(), Com
 
 | Query key | Command | Invalidated by |
 | --- | --- | --- |
-| `['search', 'parse_query', text, resolved]` | `parseQuery` | `message-store-changed` marks it stale without refetching (`refetchType: 'none'`), so new names resolve on the next keystroke; removed on `message-store-reset` |
+| `['search', 'parse_query', text, resolved, time_zone]` | `parseQuery`, in app-shell's `useTimeZone`, which `SearchRequest.time_zone` and each hit's time also use | `message-store-changed` marks it stale without refetching (`refetchType: 'none'`), so new names resolve on the next keystroke; removed on `message-store-reset` |
 | `['search', 'search', request]` | `search` | `message-store-changed` marks it stale without refetching, so re-running a query sees new messages while an open session never changes under the reader; removed on `message-store-reset` |
 | `['search', 'search_page', session, offset]` | `searchPage` | `message-store-reset` (removed) |
 | `['search', 'suggest_terms', text]` | `suggestTerms` | `message-store-changed` marks it stale without refetching, so the vocabulary is read again on the next keystroke; removed on `message-store-reset` |

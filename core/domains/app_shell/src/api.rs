@@ -140,6 +140,16 @@ impl AppShell {
     }
 }
 
+/// Where macOS links the Mac's current time zone.
+const LOCALTIME: &str = "/etc/localtime";
+
+/// The Mac's time zone as it is now, by IANA name ("America/New_York"), read again on every call:
+/// the zone `/etc/localtime` links to, which macOS relinks when the time zone changes, including
+/// when it sets the zone from the Mac's location. `None` when the link names no zone.
+pub fn system_time_zone() -> Option<String> {
+    domain::time_zone_name(&std::fs::read_link(LOCALTIME).ok()?)
+}
+
 #[cfg(test)]
 mod tests {
     use std::thread;

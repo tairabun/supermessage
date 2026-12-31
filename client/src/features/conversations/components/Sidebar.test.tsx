@@ -9,7 +9,8 @@ import { summary } from "../testing";
 import { Sidebar } from "./Sidebar";
 
 const { commands, callbacks } = vi.hoisted(() => ({
-  commands: { listConversations: vi.fn(), getConversation: vi.fn(), pinConversation: vi.fn(), unpinConversation: vi.fn() },
+  // The Mac is in Tokyo, wherever the webview started: times are shown there.
+  commands: { listConversations: vi.fn(), getConversation: vi.fn(), pinConversation: vi.fn(), unpinConversation: vi.fn(), getTimeZone: vi.fn(async () => "Asia/Tokyo") },
   callbacks: new Map<string, Set<(event: { payload: unknown }) => void>>(),
 }));
 vi.mock("../../../bindings", () => ({
@@ -103,7 +104,8 @@ it("lists conversations in the store's order with a pin mark, the latest message
     </Providers>,
   );
   await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(4));
-  const time = formatListTime(1000);
+  const time = formatListTime(1000, "Asia/Tokyo");
+  await waitFor(() => expect(screen.getAllByRole("option")[0]!.textContent).toContain(time));
   // What a row says, without its decorative picture.
   const said = (option: HTMLElement) => {
     const row = option.cloneNode(true) as Element;
@@ -239,7 +241,7 @@ it("lists only unread conversations and the one shown on the filter or ⌃⌘U, 
 });
 
 /** The "Person n" a row of `many` names, less its initials (AK, Alex Kim's picture) and the time after it. */
-const personOf = (text: string | null | undefined) => text?.split(formatListTime(1000))[0]?.replace(/^AK/, "");
+const personOf = (text: string | null | undefined) => text?.split(formatListTime(1000, "Asia/Tokyo"))[0]?.replace(/^AK/, "");
 
 it("keeps the selected row where it is drawn when the unread filter turns on or off, and a list shown again where it was left", async () => {
   // Ten unread conversations, then thirty read ones; the reader is in the 30th, its top 200 px down the list.

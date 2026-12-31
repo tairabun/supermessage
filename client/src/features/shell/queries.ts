@@ -1,4 +1,4 @@
-import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { onEvent } from "../../app/events";
 import { queryClient } from "../../app/providers";
 import { commands, events, type SettingUpdate, type Settings } from "../../bindings";
@@ -36,6 +36,34 @@ export const accessibilityQuery = queryOptions({
   queryFn: () => commands.getAccessibility(),
   refetchInterval: (query) => (query.state.data === false ? 1000 : false),
 });
+
+/**
+ * The Mac's time zone as it is now. The webview's own (`Intl`'s default) stays the zone the app
+ * started in, so a Mac that moved would keep showing times in the zone it left. macOS tells the
+ * webview of no change, so it is read again every minute and whenever the window becomes active.
+ */
+export const timeZoneQuery = queryOptions({
+  queryKey: ["app_shell", "get_time_zone"],
+  queryFn: () => commands.getTimeZone(),
+  refetchInterval: 60_000,
+  refetchOnWindowFocus: "always",
+});
+
+/** Whether `Intl` formats in `zone`; an unknown zone throws. */
+function knownZone(zone: string): boolean {
+  try {
+    new Intl.DateTimeFormat(undefined, { timeZone: zone });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** The IANA name of the zone every time is shown in: the Mac's as it is now, until it is read the webview's own. */
+export function useTimeZone(): string {
+  const { data } = useQuery(timeZoneQuery);
+  return data && knownZone(data) ? data : Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
 
 /** Never invalidated: `update-available` writes its payload here, so the event cannot trigger another check. */
 export const updateQuery = queryOptions({

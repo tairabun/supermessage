@@ -145,6 +145,7 @@ fn bindings() -> tauri_specta::Builder<Wry> {
             app_shell::restore_recovery_copy,
             app_shell::get_settings,
             app_shell::set_setting,
+            app_shell::get_time_zone,
             app_shell::open_system_settings,
             assistant::get_chat,
             assistant::ask_assistant,

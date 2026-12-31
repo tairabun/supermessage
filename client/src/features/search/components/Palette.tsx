@@ -4,10 +4,10 @@ import { Autocomplete, Dialog, Input, Modal, ModalOverlay, TextField } from "rea
 import { onEvent } from "../../../app/events";
 import { events, type Resolution, type SearchRequest, type Sort } from "../../../bindings";
 import { Button } from "../../../ui";
-import { formatShortcut, useCommand } from "../../shell";
+import { formatShortcut, useCommand, useTimeZone } from "../../shell";
 import { focusComposer, focusSelectedConversation, openAtMessage, selectConversation, useSelectedConversation } from "../../conversations";
 import { type PaletteActions, registerSearchCommands } from "../commands";
-import { parseQuery, suggestQuery, timeZone } from "../queries";
+import { parseQuery, suggestQuery } from "../queries";
 import { tokenize } from "../tokens";
 import { FilterChips } from "./FilterChips";
 import styles from "./Palette.module.css";
@@ -86,8 +86,9 @@ export function Palette() {
   const query = useDebounced(text, DEBOUNCE_MS);
   const tokens = tokenize(query);
   const resolved = choices.filter((choice) => tokens[choice.token] === choice.text).map(({ token, target }) => ({ token, target }));
-  const { data: parsed } = useQuery({ ...parseQuery(query, resolved), enabled: isOpen && tokens.length > 0 });
-  const request: SearchRequest | undefined = parsed?.problems.length === 0 ? { text: query, resolved, sort, time_zone: timeZone() } : undefined;
+  const zone = useTimeZone();
+  const { data: parsed } = useQuery({ ...parseQuery(query, resolved, zone), enabled: isOpen && tokens.length > 0 });
+  const request: SearchRequest | undefined = parsed?.problems.length === 0 ? { text: query, resolved, sort, time_zone: zone } : undefined;
   const { data: suggestions = [] } = useQuery({ ...suggestQuery(query), enabled: isOpen && request !== undefined });
 
   /** `opened` a result: that search is over, so the next one starts empty. Escape keeps the query to come back to. */

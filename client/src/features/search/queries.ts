@@ -3,13 +3,11 @@ import { onEvent } from "../../app/events";
 import { queryClient } from "../../app/providers";
 import { commands, events, type Resolution, type SearchRequest, type SessionId } from "../../bindings";
 
-/** The displayed time zone, for `after:` and `before:`. */
-export const timeZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone;
-
-export const parseQuery = (text: string, resolved: Resolution[]) =>
+/** `timeZone` is the displayed one (app-shell's `useTimeZone`), where `after:` and `before:` days start. */
+export const parseQuery = (text: string, resolved: Resolution[], timeZone: string) =>
   queryOptions({
-    queryKey: ["search", "parse_query", text, resolved],
-    queryFn: () => commands.parseQuery(text, resolved, timeZone()),
+    queryKey: ["search", "parse_query", text, resolved, timeZone],
+    queryFn: () => commands.parseQuery(text, resolved, timeZone),
   });
 
 export const searchPageQuery = (session: SessionId, offset: number) =>

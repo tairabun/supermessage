@@ -29,7 +29,7 @@ const { parseQuery, savedSearchesQuery, searchPageQuery, searchQuery, suggestQue
 const page = { session: "s1", total: 0, offset: 50, next: null, hits: [] };
 const request: SearchRequest = { text: "hi", resolved: [], sort: "Relevance", time_zone: "UTC" };
 const keys = {
-  parse: parseQuery("hi", []).queryKey,
+  parse: parseQuery("hi", [], "UTC").queryKey,
   search: searchQuery(request).queryKey,
   page: searchPageQuery("s1", 50).queryKey,
   suggest: suggestQuery("hi").queryKey,
@@ -43,7 +43,7 @@ afterEach(() => {
 
 it("keys queries as [domain, command, ...args]", () => {
   expect(keys).toEqual({
-    parse: ["search", "parse_query", "hi", []],
+    parse: ["search", "parse_query", "hi", [], "UTC"],
     search: ["search", "search", request],
     page: ["search", "search_page", "s1", 50],
     suggest: ["search", "suggest_terms", "hi"],
@@ -53,7 +53,7 @@ it("keys queries as [domain, command, ...args]", () => {
 
 it("message-store-changed marks parses, searches, and suggestions stale without refetching them", async () => {
   const observers = [
-    new QueryObserver(queryClient, parseQuery("hi", [])),
+    new QueryObserver(queryClient, parseQuery("hi", [], "UTC")),
     new InfiniteQueryObserver(queryClient, searchQuery(request)),
     new QueryObserver(queryClient, suggestQuery("hi")),
   ];

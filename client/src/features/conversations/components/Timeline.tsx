@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent,
 import { Button as IconButton } from "react-aria-components";
 import { commands, type ConversationId, type MessageId, type MessageView_Serialize as MessageView, type ReactionView_Serialize as ReactionView } from "../../../bindings";
 import { Button } from "../../../ui";
-import { runCommand, useCommand } from "../../shell";
+import { runCommand, useCommand, useTimeZone } from "../../shell";
 import { conversationQuery, showTapback, tapbacksQuery, timelineQuery, withTapback } from "../queries";
 import { anchors, closeThread, openThread, resumed, useSelection } from "../selection";
 import { scrollAnchor, useTimelineScroll, type TimelineStart } from "../timelineScroll";
@@ -89,9 +89,9 @@ export function Timeline({ unsent }: { unsent?: (messages: MessageView[]) => Uns
 }
 
 /** "Read" with its time, or "Delivered", under the user's latest message once the latest page is loaded. */
-function receipt(messages: MessageView[], latest: boolean): [MessageId, string] | undefined {
+function receipt(messages: MessageView[], latest: boolean, zone: string): [MessageId, string] | undefined {
   const mine = latest ? messages.findLast((message) => message.from_me && !message.event) : undefined;
-  const status = mine?.read_at != null ? `Read ${formatListTime(mine.read_at)}` : mine?.delivered_at != null ? "Delivered" : undefined;
+  const status = mine?.read_at != null ? `Read ${formatListTime(mine.read_at, zone)}` : mine?.delivered_at != null ? "Delivered" : undefined;
   return mine && status ? [mine.id, status] : undefined;
 }
 
@@ -114,6 +114,7 @@ function ConversationTimeline({
   onToggleTimes: () => void;
 }) {
   const covered = under !== undefined;
+  const zone = useTimeZone();
   const [start] = useState<TimelineStart>(() => (focus !== null ? { focus } : ((thread === undefined ? anchors.get(id) : undefined) ?? "end")));
   const { data: summary } = useQuery(conversationQuery(id));
   const timeline = useInfiniteQuery(timelineQuery(id, thread !== undefined ? { thread } : focus === null ? { before: null } : { around: focus }));
@@ -425,7 +426,7 @@ function ConversationTimeline({
   };
 
   // A send that follows the user's latest message takes its receipt's place, as in Messages.
-  const status = receipt(messages, latest && sends.length === 0);
+  const status = receipt(messages, latest && sends.length === 0, zone);
   const popover = { triggerRef: anchor, placement: `${beside[0]} ${chosen?.message.from_me ? "end" : "start"}`, offset: beside[1] } as const;
   return (
     <div

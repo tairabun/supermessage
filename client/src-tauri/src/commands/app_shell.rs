@@ -85,6 +85,14 @@ pub async fn get_settings(app: State<'_, App>) -> Result<Settings, CommandError>
     Ok(app.app_shell.settings()?)
 }
 
+/// The Mac's time zone as it is now. The webview's own stays the one the app started in, so the
+/// client formats every time in this one instead.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_time_zone() -> Result<Option<String>, CommandError> {
+    Ok(sm_app_shell::system_time_zone())
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn set_setting(

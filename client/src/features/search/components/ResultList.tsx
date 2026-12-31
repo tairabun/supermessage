@@ -1,8 +1,9 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { Collection, Header, ListBoxLoadMoreItem, ListBoxSection, ListLayout, Virtualizer } from "react-aria-components";
 import type { CommandError, ConversationHit, ConversationId, MatchedField, SearchHit_Serialize as SearchHit, SearchRequest, Snippet } from "../../../bindings";
 import { Button, ListBox, ListBoxItem, marked } from "../../../ui";
+import { useTimeZone } from "../../shell";
 import { conversationsQuery, searchQuery } from "../queries";
 import { PreviewPane } from "./PreviewPane";
 import styles from "./ResultList.module.css";
@@ -13,7 +14,6 @@ const PADDING = 4;
 const HEADING = 24;
 
 const MATCHED: Record<MatchedField, string> = { Body: "Message", Url: "Link", LinkTitle: "Link title", AttachmentName: "Attachment name" };
-const time = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 /** The snippet with each highlight, a UTF-16 range, marked. */
 const Highlighted = ({ snippet: { text, highlights } }: { snippet: Snippet }) => <>{marked(text, highlights)}</>;
@@ -116,6 +116,8 @@ function Chat({ chat }: { chat: ConversationHit }) {
 }
 
 function Hit({ hit }: { hit: SearchHit }) {
+  const zone = useTimeZone();
+  const time = useMemo(() => new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short", timeZone: zone }), [zone]);
   return (
     <span className={styles.hit}>
       <span className={styles.line}>

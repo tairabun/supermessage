@@ -2,7 +2,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { type KeyboardEvent, useEffect, useLayoutEffect, useRef } from "react";
 import { Button, Collection, ListBox, ListBoxItem, ListBoxLoadMoreItem, ListLayout, ToggleButton, Virtualizer } from "react-aria-components";
 import { Button as TextButton } from "../../../ui";
-import { formatShortcut, runCommand, useCommand } from "../../shell";
+import { formatShortcut, runCommand, useCommand, useTimeZone } from "../../shell";
 import { formatAddresses, formatListTime } from "../format";
 import { ASSISTANT, rows, sidebarQuery, type Row } from "../queries";
 import { focusComposer, getSelection, listedAssistant, placedRow, resumed, selectConversation, selectedRow, selectRow, showUnreadOnly, useSelection } from "../selection";
@@ -224,6 +224,7 @@ export function focusSelectedConversation(): void {
 function Item({ row }: { row: Row }) {
   const title = formatAddresses(row.title);
   const conversation = row.id === ASSISTANT ? undefined : row;
+  const zone = useTimeZone();
   return (
     <ListBoxItem id={row.id} textValue={title} className={styles.item} onPress={({ pointerType }) => pointerType !== "keyboard" && focusComposer(true)}>
       {conversation?.unread && <span role="img" aria-label="Unread" className={styles.unread} />}
@@ -238,7 +239,7 @@ function Item({ row }: { row: Row }) {
             )}
             {title}
           </span>
-          {row.last_message_at !== null && <span className={styles.time}>{formatListTime(row.last_message_at)}</span>}
+          {row.last_message_at !== null && <span className={styles.time}>{formatListTime(row.last_message_at, zone)}</span>}
         </span>
         {/* A tapback's line names who left it, by their number when they are no contact. */}
         <span className={styles.preview}>{formatAddresses(row.preview ?? "")}</span>

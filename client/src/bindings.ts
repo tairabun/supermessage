@@ -10,6 +10,11 @@ export const commands = {
 	restoreRecoveryCopy: (options?: InvokeOptions) => __TAURI_INVOKE<null>("restore_recovery_copy", undefined, options),
 	getSettings: (options?: InvokeOptions) => __TAURI_INVOKE<Settings>("get_settings", undefined, options),
 	setSetting: (update: SettingUpdate, options?: InvokeOptions) => __TAURI_INVOKE<Settings>("set_setting", { update }, options),
+	/**
+	 *  The Mac's time zone as it is now. The webview's own stays the one the app started in, so the
+	 *  client formats every time in this one instead.
+	 */
+	getTimeZone: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("get_time_zone", undefined, options),
 	openSystemSettings: (pane: SystemSettingsPane, options?: InvokeOptions) => __TAURI_INVOKE<null>("open_system_settings", { pane }, options),
 	getChat: (before: number | null, options?: InvokeOptions) => __TAURI_INVOKE<Chat_Serialize>("get_chat", { before }, options),
 	askAssistant: (text: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("ask_assistant", { text }, options),

@@ -2,6 +2,7 @@ import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { Button, TextArea, TextField } from "react-aria-components";
 import type { AttachmentId, GroupEvent_Serialize as GroupEvent, LinkId, MessageView_Serialize as MessageView } from "../../../bindings";
 import { marked } from "../../../ui";
+import { useTimeZone } from "../../shell";
 import { formatAddresses, formatDivider, personName } from "../format";
 import { openAttachment, openLink } from "../queries";
 import { AttachmentTile } from "./AttachmentTile";
@@ -148,7 +149,7 @@ export function MessageBubble({
   text?: ReactNode;
 }) {
   const sender = message.from_me ? "You" : message.sender ? personName(message.sender) : "Unknown";
-  const [day, time] = formatDivider(message.sent_at);
+  const [day, time] = formatDivider(message.sent_at, useTimeZone());
   const divider = startsDay(message, previous, oldest) && (
     <time className={styles.divider} dateTime={new Date(message.sent_at).toISOString()}>
       <strong>{day}</strong> {time}

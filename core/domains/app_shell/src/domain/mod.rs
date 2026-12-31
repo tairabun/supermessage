@@ -78,9 +78,50 @@ fn is_shortcut(shortcut: &str) -> bool {
     is_key && parts.iter().all(|modifier| allowed.any(|m| m == modifier))
 }
 
+/// The IANA name of the zone a `/etc/localtime` link points at: what follows its `zoneinfo/`
+/// ("/var/db/timezone/zoneinfo/America/New_York" is "America/New_York"). Only letters, digits,
+/// `_`, `-`, and `+` make up each part, so no link names a path outside the zone database.
+pub fn time_zone_name(link: &std::path::Path) -> Option<String> {
+    let (_, name) = link.to_str()?.split_once("zoneinfo/")?;
+    let part = |part: &str| {
+        !part.is_empty()
+            && part
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '+'))
+    };
+    name.split('/').all(part).then(|| name.to_owned())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_time_zone_is_named_by_what_its_link_points_at_in_the_zone_database() {
+        let name = |link: &str| time_zone_name(std::path::Path::new(link));
+        assert_eq!(
+            name("/var/db/timezone/zoneinfo/America/New_York").as_deref(),
+            Some("America/New_York")
+        );
+        assert_eq!(
+            name("/usr/share/zoneinfo/America/Los_Angeles").as_deref(),
+            Some("America/Los_Angeles")
+        );
+        assert_eq!(name("/usr/share/zoneinfo/UTC").as_deref(), Some("UTC"));
+        assert_eq!(
+            name("/usr/share/zoneinfo/Etc/GMT+5").as_deref(),
+            Some("Etc/GMT+5")
+        );
+        for none in [
+            "/etc/localtime.bak",
+            "/usr/share/zoneinfo/",
+            "/usr/share/zoneinfo/America/",
+            "/usr/share/zoneinfo/../../etc/passwd",
+            "/usr/share/zoneinfo/America/New York",
+        ] {
+            assert_eq!(name(none), None, "{none}");
+        }
+    }
 
     #[test]
     fn the_shortcut_grammar() {

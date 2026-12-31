@@ -28,6 +28,8 @@ const { commands } = vi.hoisted(() => ({
     getMessageActions: vi.fn(),
     performMessageAction: vi.fn(),
     tapbackEmoji: vi.fn(),
+    // The Mac is in Tokyo, wherever the webview started: times are shown there.
+    getTimeZone: vi.fn(async () => "Asia/Tokyo"),
     editMessage: vi.fn(),
     requestAccessibility: vi.fn(async () => false),
     markConversationRead: vi.fn(async () => null),
@@ -249,7 +251,7 @@ it("renders senders, events, unsent and edited messages, reactions, replies, and
       "Alex Kimmessage 2❤️",
       "Unsent message",
       "message 2message 4Edited",
-      `message 5Read ${formatListTime(7)}`,
+      `message 5Read ${formatListTime(7, "Asia/Tokyo")}`,
     ]),
   );
   expect(screen.getByRole("note").textContent).toBe("Alex Kim named the conversation “Trip”.");
